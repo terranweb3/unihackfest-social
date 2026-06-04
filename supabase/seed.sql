@@ -1,0 +1,2 @@
+-- Intentionally empty for now. The initial admin profile is created by the
+-- auth.users trigger when terran@corelia.academy is created manually.

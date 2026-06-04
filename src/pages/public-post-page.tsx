@@ -1,0 +1,108 @@
+import { useState } from "react"
+import { Check, Copy, Download } from "lucide-react"
+import { useParams } from "react-router-dom"
+
+import { useAppContext } from "@/app/app-context"
+import { Button } from "@/components/ui/button"
+import { platformCaption } from "@/lib/socials-api"
+import { ScheduledPostCard } from "@/pages/calendar-page"
+
+function postCaption(post: Parameters<typeof ScheduledPostCard>[0]["post"]) {
+  const platformKey = post.platforms[0]?.platform_key ?? ""
+  return platformCaption(post.platform_content, platformKey) || post.content_vi || post.content_en
+}
+
+function visibleImages(post: Parameters<typeof ScheduledPostCard>[0]["post"]) {
+  return post.assets.filter((asset) => asset.asset_url.trim())
+}
+
+function imageFileName(postTitle: string, index: number, url: string) {
+  const extension = url.split("?")[0].split(".").pop()?.slice(0, 8) || "jpg"
+  const name = postTitle
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+
+  return `${name || "post"}-${index + 1}.${extension}`
+}
+
+export function PublicPostPage() {
+  const { postId } = useParams()
+  const { data, language } = useAppContext()
+  const [copied, setCopied] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const post = data.posts.find((item) => item.id === postId)
+
+  if (!post) {
+    return (
+      <section className="grid min-h-svh place-items-center px-4 text-center">
+        <p className="text-sm text-muted-foreground">Không tìm thấy bài viết.</p>
+      </section>
+    )
+  }
+
+  const currentPost = post
+  const caption = postCaption(currentPost)
+  const images = visibleImages(currentPost)
+
+  async function copyContent() {
+    await navigator.clipboard.writeText(caption)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1400)
+  }
+
+  async function downloadImage(index: number) {
+    const image = images[index]
+    if (!image) return
+
+    setDownloading(true)
+    try {
+      const response = await fetch(image.asset_url)
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = imageFileName(currentPost.title, index, image.asset_url)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <section className="mx-auto grid min-h-svh max-w-[640px] place-items-center px-4 py-8">
+      <div className="w-full space-y-3">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={copyContent}>
+            {copied ? <Check /> : <Copy />}
+            {copied ? "Đã copy" : "Copy nội dung"}
+          </Button>
+          {images.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={downloading}
+              onClick={() => downloadImage(0)}
+            >
+              <Download />
+              {images.length > 1 ? "Tải ảnh đầu" : "Tải ảnh"}
+            </Button>
+          ) : null}
+        </div>
+        <ScheduledPostCard
+          compact
+          downloadableImages
+          language={language}
+          post={currentPost}
+          showMeta={false}
+        />
+      </div>
+    </section>
+  )
+}
