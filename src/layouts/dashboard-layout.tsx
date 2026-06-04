@@ -35,9 +35,9 @@ export function DashboardLayout({
   return (
     <main className="min-h-svh bg-background text-foreground">
       <div className="grid min-h-svh md:grid-cols-[260px_1fr]">
-        <aside className="border-b border-border bg-muted/30 p-4 md:border-b-0 md:border-r">
-          <div className="mb-6 space-y-1">
-            <h1 className="text-xl font-semibold">{t(language, "appName")}</h1>
+        <aside className="border-b border-border bg-muted/30 p-3 md:border-b-0 md:border-r md:p-4">
+          <div className="mb-4 space-y-0.5">
+            <h1 className="text-base font-semibold leading-snug">{t(language, "appName")}</h1>
             <p className="text-sm text-muted-foreground">{data.profile?.email}</p>
           </div>
           <nav className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
@@ -50,7 +50,7 @@ export function DashboardLayout({
               </Button>
             ))}
           </nav>
-          <Separator className="my-4" />
+          <Separator className="my-3" />
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
@@ -82,7 +82,7 @@ export function DashboardLayout({
           </div>
         </aside>
 
-        <section className="min-w-0 p-4 md:p-8">
+        <section className="page-shell min-w-0">
           {error ? (
             <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}

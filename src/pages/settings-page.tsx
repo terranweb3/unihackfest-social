@@ -51,7 +51,7 @@ export function SettingsPage() {
   const { data, language, reload } = useAppContext()
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <PageHeader title={t(language, "settings")} description={t(language, "adminHint")} />
       <UsersAdmin data={data} language={language} reload={reload} />
       <RoleLabelsAdmin data={data} language={language} reload={reload} />

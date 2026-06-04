@@ -11,7 +11,7 @@ export function PostsPage() {
   const { data, language, isAdmin } = useAppContext()
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <PageHeader
         title={t(language, "posts")}
         description={t(language, "partnerHint")}

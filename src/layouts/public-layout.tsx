@@ -17,8 +17,8 @@ export function PublicLayout({
   return (
     <main className="min-h-svh bg-background text-foreground">
       <header className="border-b bg-background/95">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 md:flex-row md:items-center md:justify-between md:px-8">
-          <Link className="flex items-center gap-2 font-heading text-lg font-semibold" to="/">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4">
+          <Link className="flex items-center gap-2 font-heading text-base font-semibold" to="/">
             <CalendarDays className="size-5" />
             {t(language, "appName")}
           </Link>
@@ -38,7 +38,7 @@ export function PublicLayout({
           </div>
         </div>
       </header>
-      <section className="mx-auto max-w-7xl p-4 md:p-8">
+      <section className="page-shell mx-auto max-w-6xl">
         {error ? (
           <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}

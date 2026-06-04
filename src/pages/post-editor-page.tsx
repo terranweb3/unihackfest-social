@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
-import { Check, ImagePlus, Upload } from "lucide-react"
+import { Check, Upload } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { useAppContext } from "@/app/app-context"
@@ -8,6 +8,10 @@ import { CheckListCard } from "@/components/app/check-list-card"
 import { Field } from "@/components/app/form-field"
 import { PageHeader } from "@/components/app/page-header"
 import { ScheduleDateTimePicker } from "@/components/app/schedule-datetime-picker"
+import {
+  PlatformFeedPost,
+  SocialFeedCanvas,
+} from "@/components/app/social-feed-post"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -211,7 +215,7 @@ function PostEditorForm({
   }
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit}>
+    <form className="page-stack" onSubmit={handleSubmit}>
       <PageHeader
         title={form.id ? t(language, "updateSamplePost") : t(language, "createSamplePost")}
         description={t(language, "wizardEditorHint")}
@@ -312,7 +316,7 @@ function StepIndicator({
         return (
           <div
             key={item}
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+            className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm ${
               active ? "border-primary bg-primary/5" : "border-border bg-background"
             }`}
           >
@@ -345,15 +349,15 @@ function PlatformStep({
   onChoose: (platform: Platform) => void
 }) {
   return (
-    <Card>
-      <CardHeader>
+    <Card size="sm">
+      <CardHeader className="pb-0">
         <CardTitle>{t(language, "choosePlatform")}</CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-3 md:grid-cols-3">
+      <CardContent className="grid gap-2 pt-3 md:grid-cols-3">
         {platforms.map((platform) => (
           <button
             key={platform.id}
-            className={`rounded-lg border p-4 text-left transition-colors hover:bg-muted ${
+            className={`rounded-lg border p-3 text-left transition-colors hover:bg-muted ${
               selectedPlatformId === platform.id
                 ? "border-primary bg-primary/5"
                 : "border-border bg-background"
@@ -391,13 +395,13 @@ function ImagesStep({
   onUpload: (files: FileList | null) => void
 }) {
   return (
-    <Card>
-      <CardHeader>
+    <Card size="sm">
+      <CardHeader className="pb-0">
         <CardTitle>{t(language, "images")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t(language, "imagesOptionalHint")}</p>
+        <p className="text-xs text-muted-foreground">{t(language, "imagesOptionalHint")}</p>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center">
+      <CardContent className="space-y-3 pt-3">
+        <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-center">
           <Upload className="size-6 text-muted-foreground" />
           <span className="font-medium">
             {uploading ? t(language, "uploading") : t(language, "uploadImages")}
@@ -473,13 +477,13 @@ function ContentStep({
   const selectedPartner = partners.find((p) => form.partner_ids.includes(p.id)) ?? null
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-      <div className="space-y-4">
-        <Card>
-          <CardHeader>
+    <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_min(100%,400px)]">
+      <div className="space-y-3">
+        <Card size="sm">
+          <CardHeader className="pb-0">
             <CardTitle>{t(language, "caption")}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3 pt-3">
             <Field label={t(language, "title")}>
               <Input
                 value={form.title}
@@ -513,11 +517,11 @@ function ContentStep({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card size="sm">
+          <CardHeader className="pb-0">
             <CardTitle>{t(language, "schedule")}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
+          <CardContent className="grid gap-3 pt-3 md:grid-cols-2">
             <Field label="Status">
               <Select
                 value={form.status}
@@ -574,7 +578,7 @@ function ContentStep({
                 }}
               />
             </Field>
-            <div className="self-end rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+            <div className="self-end rounded-md border bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground md:col-span-2">
               {form.published_url
                 ? "Bài này sẽ hiện tag Đã đăng trên lịch."
                 : "Có thể đánh dấu đã đăng dù lịch chưa tới."}
@@ -592,7 +596,7 @@ function ContentStep({
         />
       </div>
 
-      <div className="xl:sticky xl:top-6 xl:self-start">
+      <div className="xl:sticky xl:top-4 xl:self-start">
         <PlatformPreview
           platformKey={platform?.platform_key}
           caption={caption}
@@ -618,168 +622,20 @@ function PlatformPreview({
   language: ReturnType<typeof useAppContext>["language"]
   partner: Partner | null
 }) {
-  if (platformKey === "linkedin") {
-    return (
-      <LinkedInPostPreview
-        caption={caption}
-        images={images}
-        language={language}
-        partner={partner}
-      />
-    )
-  }
-
-  if (platformKey === "x") {
-    return (
-      <XPostPreview caption={caption} images={images} language={language} partner={partner} />
-    )
-  }
+  const previewCaption = caption.trim() || t(language, "emptyContent")
 
   return (
-    <FacebookPostPreview
-      caption={caption}
-      images={images}
-      language={language}
-      partner={partner}
-    />
-  )
-}
-
-type PreviewProps = {
-  caption: string
-  images: PostAsset[]
-  language: ReturnType<typeof useAppContext>["language"]
-  partner: Partner | null
-}
-
-function PartnerAvatar({
-  partner,
-  size,
-  fallbackBg,
-  shape,
-}: {
-  partner: Partner | null
-  size: string
-  fallbackBg: string
-  shape: "circle" | "rounded"
-}) {
-  const displayName = partner?.name ?? "UniHackfest"
-  const fallback = displayName.slice(0, 1).toUpperCase()
-  const radiusClass = shape === "circle" ? "rounded-full" : "rounded"
-
-  if (partner?.logo_url) {
-    return (
-      <img
-        alt={displayName}
-        className={`${size} shrink-0 ${radiusClass} object-cover`}
-        src={partner.logo_url}
-      />
-    )
-  }
-
-  return (
-    <div className={`${size} grid shrink-0 place-items-center ${radiusClass} ${fallbackBg} text-sm font-semibold text-white`}>
-      {fallback}
-    </div>
-  )
-}
-
-function FacebookPostPreview({ caption, images, language, partner }: PreviewProps) {
-  const displayName = partner?.name ?? "UniHackfest"
-
-  return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-center gap-3">
-          <PartnerAvatar partner={partner} size="size-10" fallbackBg="bg-[#1877f2]" shape="circle" />
-          <div>
-            <p className="font-semibold">{displayName}</p>
-            <p className="text-xs text-muted-foreground">Facebook · Public</p>
-          </div>
-        </div>
-        <p className="whitespace-pre-wrap text-sm">{caption || "Write a Facebook caption..."}</p>
-        <ImageGrid images={images} language={language} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function LinkedInPostPreview({ caption, images, language, partner }: PreviewProps) {
-  const displayName = partner?.name ?? "UniHackfest"
-
-  return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-center gap-3">
-          <PartnerAvatar partner={partner} size="size-11" fallbackBg="bg-[#0a66c2]" shape="rounded" />
-          <div>
-            <p className="font-semibold">{displayName}</p>
-            <p className="text-xs text-muted-foreground">LinkedIn company update</p>
-          </div>
-        </div>
-        <p className="whitespace-pre-wrap text-sm leading-6">
-          {caption || "Write a LinkedIn post caption..."}
-        </p>
-        <ImageGrid images={images} language={language} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function XPostPreview({ caption, images, language, partner }: PreviewProps) {
-  const displayName = partner?.name ?? "UniHackfest"
-
-  return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-start gap-3">
-          <PartnerAvatar partner={partner} size="size-10" fallbackBg="bg-foreground" shape="circle" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{displayName}</p>
-            <p className="mt-2 whitespace-pre-wrap text-sm">
-              {caption || "Write an X post..."}
-            </p>
-          </div>
-        </div>
-        <ImageGrid images={images} language={language} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function ImageGrid({
-  images,
-  language,
-}: {
-  images: PostAsset[]
-  language: ReturnType<typeof useAppContext>["language"]
-}) {
-  const visibleImages = images.filter((asset) => asset.asset_url.trim()).slice(0, 4)
-
-  if (visibleImages.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border bg-muted/20 px-3 py-6 text-center text-sm text-muted-foreground">
-        <ImagePlus className="mx-auto mb-2 size-5 opacity-60" />
-        {t(language, "noImagesYet")}
-      </div>
-    )
-  }
-
-  return (
-    <div className="grid gap-1 overflow-hidden rounded-lg border border-border">
-      {visibleImages.length === 1 ? (
-        <img className="aspect-video w-full object-cover" src={visibleImages[0].asset_url} />
-      ) : (
-        <div className="grid grid-cols-2 gap-1">
-          {visibleImages.map((asset) => (
-            <img
-              key={asset.id ?? asset.asset_url}
-              className="aspect-square w-full object-cover"
-              src={asset.asset_url}
-            />
-          ))}
-        </div>
-      )}
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">Preview</p>
+      <SocialFeedCanvas>
+        <PlatformFeedPost
+          caption={previewCaption}
+          images={images}
+          partner={partner}
+          platformKey={platformKey}
+          showChrome={false}
+        />
+      </SocialFeedCanvas>
     </div>
   )
 }

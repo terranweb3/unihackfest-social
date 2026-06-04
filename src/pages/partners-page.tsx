@@ -93,7 +93,7 @@ export function PartnersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <PageHeader title={t(language, "partners")} description={t(language, "addPartner")} />
       <Card>
         <CardContent className="pt-6">

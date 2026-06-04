@@ -14,7 +14,7 @@ export function OverviewPage() {
   ).length
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <PageHeader
         title={t(language, "dashboard")}
         description={t(language, "overviewCopy")}

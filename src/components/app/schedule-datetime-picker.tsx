@@ -42,11 +42,11 @@ export function ScheduleDateTimePicker({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <Field label={t(language, "scheduleDate")}>
           <Input
-            className="h-11 w-full cursor-pointer"
+            className="h-9 w-full cursor-pointer"
             type="date"
             value={date}
             onChange={(event) => updateDate(event.target.value)}
@@ -55,7 +55,7 @@ export function ScheduleDateTimePicker({
         </Field>
         <Field label={t(language, "scheduleTime")}>
           <Input
-            className="h-11 w-full cursor-pointer disabled:cursor-not-allowed"
+            className="h-9 w-full cursor-pointer disabled:cursor-not-allowed"
             disabled={!date}
             type="time"
             value={time}

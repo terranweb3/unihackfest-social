@@ -76,8 +76,8 @@ export function PublicPostPage() {
   }
 
   return (
-    <section className="mx-auto grid min-h-svh max-w-[640px] place-items-center px-4 py-8">
-      <div className="w-full space-y-3">
+    <section className="mx-auto grid min-h-svh max-w-[520px] place-items-center px-3 py-4">
+      <div className="w-full space-y-2">
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={copyContent}>
             {copied ? <Check /> : <Copy />}
