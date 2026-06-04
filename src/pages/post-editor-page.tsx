@@ -7,6 +7,7 @@ import { useAppContext } from "@/app/app-context"
 import { CheckListCard } from "@/components/app/check-list-card"
 import { Field } from "@/components/app/form-field"
 import { PageHeader } from "@/components/app/page-header"
+import { ScheduleDateTimePicker } from "@/components/app/schedule-datetime-picker"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -258,6 +259,7 @@ function PostEditorForm({
           language={language}
           uploading={uploading}
           onRemove={removeAsset}
+          onSkip={nextStep}
           onUpload={uploadImages}
         />
       ) : null}
@@ -378,18 +380,21 @@ function ImagesStep({
   language,
   uploading,
   onRemove,
+  onSkip,
   onUpload,
 }: {
   images: PostAsset[]
   language: ReturnType<typeof useAppContext>["language"]
   uploading: boolean
   onRemove: (index: number) => void
+  onSkip: () => void
   onUpload: (files: FileList | null) => void
 }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t(language, "images")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t(language, "imagesOptionalHint")}</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center">
@@ -436,8 +441,11 @@ function ImagesStep({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">{t(language, "noImages")}</p>
+          <p className="text-sm text-muted-foreground">{t(language, "noImagesYet")}</p>
         )}
+        <Button className="w-full sm:w-auto" type="button" variant="outline" onClick={onSkip}>
+          {t(language, "skipImages")}
+        </Button>
       </CardContent>
     </Card>
   )
@@ -492,6 +500,16 @@ function ContentStep({
                 {caption.length}/280
               </p>
             ) : null}
+            <Field label={t(language, "internalNotes")}>
+              <Textarea
+                placeholder={t(language, "internalNotes")}
+                rows={4}
+                value={form.internal_notes}
+                onChange={(event) =>
+                  onFormChange({ ...form, internal_notes: event.target.value })
+                }
+              />
+            </Field>
           </CardContent>
         </Card>
 
@@ -523,19 +541,19 @@ function ContentStep({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Asia/Ho_Chi_Minh">
-              <Input
-                type="datetime-local"
+            <div className="md:col-span-2">
+              <ScheduleDateTimePicker
+                language={language}
                 value={form.scheduled_local}
-                onChange={(event) =>
+                onChange={(scheduled_local) =>
                   onFormChange({
                     ...form,
-                    scheduled_local: event.target.value,
-                    status: event.target.value ? "scheduled" : "draft",
+                    scheduled_local,
+                    status: scheduled_local ? "scheduled" : "draft",
                   })
                 }
               />
-            </Field>
+            </div>
             <Field label="Link bài đã đăng">
               <Input
                 type="url"
@@ -579,6 +597,7 @@ function ContentStep({
           platformKey={platform?.platform_key}
           caption={caption}
           images={images}
+          language={language}
           partner={selectedPartner}
         />
       </div>
@@ -590,27 +609,46 @@ function PlatformPreview({
   platformKey,
   caption,
   images,
+  language,
   partner,
 }: {
   platformKey?: string
   caption: string
   images: PostAsset[]
+  language: ReturnType<typeof useAppContext>["language"]
   partner: Partner | null
 }) {
   if (platformKey === "linkedin") {
-    return <LinkedInPostPreview caption={caption} images={images} partner={partner} />
+    return (
+      <LinkedInPostPreview
+        caption={caption}
+        images={images}
+        language={language}
+        partner={partner}
+      />
+    )
   }
 
   if (platformKey === "x") {
-    return <XPostPreview caption={caption} images={images} partner={partner} />
+    return (
+      <XPostPreview caption={caption} images={images} language={language} partner={partner} />
+    )
   }
 
-  return <FacebookPostPreview caption={caption} images={images} partner={partner} />
+  return (
+    <FacebookPostPreview
+      caption={caption}
+      images={images}
+      language={language}
+      partner={partner}
+    />
+  )
 }
 
 type PreviewProps = {
   caption: string
   images: PostAsset[]
+  language: ReturnType<typeof useAppContext>["language"]
   partner: Partner | null
 }
 
@@ -646,7 +684,7 @@ function PartnerAvatar({
   )
 }
 
-function FacebookPostPreview({ caption, images, partner }: PreviewProps) {
+function FacebookPostPreview({ caption, images, language, partner }: PreviewProps) {
   const displayName = partner?.name ?? "UniHackfest"
 
   return (
@@ -660,13 +698,13 @@ function FacebookPostPreview({ caption, images, partner }: PreviewProps) {
           </div>
         </div>
         <p className="whitespace-pre-wrap text-sm">{caption || "Write a Facebook caption..."}</p>
-        <ImageGrid images={images} />
+        <ImageGrid images={images} language={language} />
       </CardContent>
     </Card>
   )
 }
 
-function LinkedInPostPreview({ caption, images, partner }: PreviewProps) {
+function LinkedInPostPreview({ caption, images, language, partner }: PreviewProps) {
   const displayName = partner?.name ?? "UniHackfest"
 
   return (
@@ -682,13 +720,13 @@ function LinkedInPostPreview({ caption, images, partner }: PreviewProps) {
         <p className="whitespace-pre-wrap text-sm leading-6">
           {caption || "Write a LinkedIn post caption..."}
         </p>
-        <ImageGrid images={images} />
+        <ImageGrid images={images} language={language} />
       </CardContent>
     </Card>
   )
 }
 
-function XPostPreview({ caption, images, partner }: PreviewProps) {
+function XPostPreview({ caption, images, language, partner }: PreviewProps) {
   const displayName = partner?.name ?? "UniHackfest"
 
   return (
@@ -703,20 +741,26 @@ function XPostPreview({ caption, images, partner }: PreviewProps) {
             </p>
           </div>
         </div>
-        <ImageGrid images={images} />
+        <ImageGrid images={images} language={language} />
       </CardContent>
     </Card>
   )
 }
 
-function ImageGrid({ images }: { images: PostAsset[] }) {
+function ImageGrid({
+  images,
+  language,
+}: {
+  images: PostAsset[]
+  language: ReturnType<typeof useAppContext>["language"]
+}) {
   const visibleImages = images.filter((asset) => asset.asset_url.trim()).slice(0, 4)
 
   if (visibleImages.length === 0) {
     return (
-      <div className="grid aspect-video place-items-center rounded-lg border border-dashed border-border bg-muted/30 text-sm text-muted-foreground">
-        <ImagePlus className="mr-2 inline size-4" />
-        Upload images to preview
+      <div className="rounded-lg border border-dashed border-border bg-muted/20 px-3 py-6 text-center text-sm text-muted-foreground">
+        <ImagePlus className="mx-auto mb-2 size-5 opacity-60" />
+        {t(language, "noImagesYet")}
       </div>
     )
   }

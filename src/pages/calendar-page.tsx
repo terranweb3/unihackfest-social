@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { PageHeader } from "@/components/app/page-header"
+import { PostInternalNotes } from "@/components/app/post-internal-notes"
 import { formatSchedule, formatScheduleTime } from "@/components/app/time"
 import { StatusBadge } from "@/components/app/status-badge"
 import { useAppContext } from "@/app/app-context"
@@ -250,6 +251,7 @@ function ScheduleCalendar({
     return grouped
   }, [filteredPosts])
 
+  const draftPosts = filteredPosts.filter((post) => post.status === "draft")
   const unscheduledPosts = filteredPosts.filter((post) => !post.scheduled_at)
   const periodPostCount = calendarDays.reduce(
     (count, day) => count + (postsByDay.get(dateKey(day))?.length ?? 0),
@@ -270,9 +272,9 @@ function ScheduleCalendar({
               Lịch đăng bài
             </CardTitle>
             <CardDescription>
-              {periodPostCount} bài trong{" "}
-              {viewMode === "month" ? "tháng" : "tuần"}, {unscheduledPosts.length} bài chưa lên
-              lịch
+              {periodPostCount} bài trong {viewMode === "month" ? "tháng" : "tuần"} ·{" "}
+              {draftPosts.length} {t(language, "draft").toLowerCase()} ·{" "}
+              {unscheduledPosts.length} {t(language, "unscheduledSection").toLowerCase()}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
@@ -371,9 +373,30 @@ function ScheduleCalendar({
             ))}
           </div>
 
+          {draftPosts.length ? (
+            <div className="rounded-xl border border-dashed border-amber-200/80 bg-amber-50/40 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+              <h3 className="font-heading text-base font-medium">{t(language, "draftsSection")}</h3>
+              <p className="mb-3 text-sm text-muted-foreground">
+                {t(language, "draftsSectionHint")}
+              </p>
+              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                {draftPosts.map((post) => (
+                  <CalendarPostButton
+                    key={post.id}
+                    language={language}
+                    post={post}
+                    onSelect={() => setSelectedPost(post)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {unscheduledPosts.length ? (
             <div className="rounded-xl border p-4">
-              <h3 className="mb-3 font-heading text-base font-medium">Chưa lên lịch</h3>
+              <h3 className="mb-3 font-heading text-base font-medium">
+                {t(language, "unscheduledSection")}
+              </h3>
               <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                 {unscheduledPosts.map((post) => (
                   <CalendarPostButton
@@ -489,6 +512,8 @@ function CalendarPostButton({
   const partners = post.visibility
     .map((entry) => entry.partner?.name ?? entry.partner_id.slice(0, 6))
     .join(", ")
+  const hasImages = visibleImages(post.assets).length > 0
+  const notePreview = post.internal_notes?.trim()
 
   if (compact) {
     return (
@@ -505,8 +530,19 @@ function CalendarPostButton({
             </span>
           ) : null}
         </div>
+        {notePreview ? (
+          <p className="mt-1 line-clamp-2 text-[10px] leading-3.5 text-amber-800 dark:text-amber-200">
+            {notePreview}
+          </p>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-1">
+          <StatusBadge status={post.status} language={language} />
           {post.published_url ? <PublishedBadge post={post} compact /> : null}
+          {!hasImages ? (
+            <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
+              {t(language, "noImagesYet")}
+            </Badge>
+          ) : null}
           {platform ? (
             <Badge className="h-5 px-1.5 text-[10px]" variant="outline">
               {platform.name}
@@ -532,9 +568,17 @@ function CalendarPostButton({
         ) : null}
       </div>
       <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">{caption}</p>
+      {notePreview ? (
+        <p className="mt-1 line-clamp-2 text-xs text-amber-800 dark:text-amber-200">
+          {notePreview}
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {post.published_url ? <PublishedBadge post={post} compact /> : null}
         <StatusBadge status={post.status} language={language} />
+        {!hasImages ? (
+          <Badge variant="secondary">{t(language, "noImagesYet")}</Badge>
+        ) : null}
         {partners ? (
           <Badge variant="secondary">{partners}</Badge>
         ) : null}
@@ -640,7 +684,8 @@ function PostPreviewDialog({
           <DialogTitle>{post.title}</DialogTitle>
           <DialogDescription>{formatSchedule(post.scheduled_at)}</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 overflow-y-auto p-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+          <PostInternalNotes language={language} notes={post.internal_notes} />
           <ScheduledPostCard language={language} post={post} compact />
         </div>
         <DialogFooter className="mx-0 mb-0 flex-wrap gap-2 rounded-none bg-background/95 p-3">
@@ -687,6 +732,7 @@ export function ScheduledPostCard({
   const caption = selectedPlatformCaption(post) || t(language, "emptyContent")
   const images = visibleImages(post.assets)
   const partner = post.visibility[0]?.partner ?? null
+  const hasImages = images.length > 0
 
   return (
     <Card className={cn(compact && "py-0 ring-0")}>
@@ -696,6 +742,9 @@ export function ScheduledPostCard({
             <div className="flex flex-wrap items-center gap-2">
               {post.published_url ? <PublishedBadge post={post} /> : null}
               <StatusBadge status={post.status} language={language} />
+              {!hasImages ? (
+                <Badge variant="secondary">{t(language, "noImagesYet")}</Badge>
+              ) : null}
               <Badge variant="outline">{formatSchedule(post.scheduled_at)}</Badge>
               {platform ? <Badge variant="outline">{platform.name}</Badge> : null}
               {post.visibility.map((entry) => (
@@ -958,9 +1007,11 @@ function XFeedPost({
             {displayName} <span className="font-normal text-[#536471]">· now</span>
           </p>
           <p className="mt-1 whitespace-pre-wrap text-[15px] leading-5">{caption}</p>
-          <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de]">
-            <FacebookImageGrid downloadable={downloadableImages} images={images} />
-          </div>
+          {images.length > 0 ? (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de]">
+              <FacebookImageGrid downloadable={downloadableImages} images={images} />
+            </div>
+          ) : null}
           <div className="mt-3 flex max-w-sm justify-between text-[#536471]">
             <MessageCircle className="size-5" />
             <Share2 className="size-5" />

@@ -62,7 +62,7 @@ function client() {
   return supabase
 }
 
-function toUtcFromLocal(localValue: string) {
+export function toUtcFromLocal(localValue: string) {
   if (!localValue) return null
 
   const local = new Date(localValue)
@@ -125,6 +125,18 @@ export function toLocalScheduleValue(isoValue: string | null) {
   const offset = date.getTimezoneOffset()
   const local = new Date(date.getTime() - offset * 60 * 1000)
   return local.toISOString().slice(0, 16)
+}
+
+export function splitScheduleLocal(localValue: string) {
+  if (!localValue) return { date: "", time: "" }
+
+  const [date, timePart] = localValue.split("T")
+  return { date: date ?? "", time: (timePart ?? "").slice(0, 5) }
+}
+
+export function joinScheduleLocal(date: string, time: string) {
+  if (!date) return ""
+  return `${date}T${time || "09:00"}`
 }
 
 export function emptyPostForm(): PostFormState {
