@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
-import { Check, Upload } from "lucide-react"
+import { Check, Link2, Upload } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { useAppContext } from "@/app/app-context"
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { t } from "@/lib/i18n"
+import { isVideoUrl, splitPostAssets } from "@/lib/post-media"
 import {
   deletePost,
   emptyPostForm,
@@ -99,7 +100,8 @@ function PostEditorForm({
     (platform) => platform.id === form.platform_id
   )
   const caption = platformCaption(form.platform_content, form.platform_key)
-  const images = form.assets.filter((asset) => asset.asset_url.trim())
+  const mediaAssets = form.assets.filter((asset) => asset.asset_url.trim())
+  const { images, videos } = splitPostAssets(form.assets)
   const currentStepIndex = stepOrder.indexOf(step)
   const canContinueFromPlatform = Boolean(form.platform_id && form.platform_key)
 
@@ -167,10 +169,39 @@ function PostEditorForm({
     }))
   }
 
-  function removeAsset(index: number) {
+  function removeAsset(asset: PostAsset) {
     setForm((current) => ({
       ...current,
-      assets: current.assets.filter((_, assetIndex) => assetIndex !== index),
+      assets: current.assets.filter(
+        (item) =>
+          item !== asset &&
+          (item.id ? item.id !== asset.id : item.asset_url !== asset.asset_url)
+      ),
+    }))
+  }
+
+  function addVideoLink(url: string) {
+    const trimmed = url.trim()
+    if (!trimmed) return
+
+    if (!isVideoUrl(trimmed)) {
+      setMessage(t(language, "invalidVideoUrl"))
+      return
+    }
+
+    setMessage("")
+    setForm((current) => ({
+      ...current,
+      assets: [
+        ...current.assets.filter((asset) => asset.asset_url.trim()),
+        {
+          asset_url: trimmed,
+          asset_type: "video",
+          description: "",
+          note: "",
+          sort_order: current.assets.length,
+        },
+      ],
     }))
   }
 
@@ -187,6 +218,7 @@ function PostEditorForm({
           ...current.assets.filter((asset) => asset.asset_url.trim()),
           ...urls.map((assetUrl, index) => ({
             asset_url: assetUrl,
+            asset_type: "image" as const,
             description: "",
             note: "",
             sort_order: current.assets.length + index,
@@ -258,10 +290,11 @@ function PostEditorForm({
       ) : null}
 
       {step === "images" ? (
-        <ImagesStep
-          images={images}
+        <MediaStep
           language={language}
+          mediaAssets={mediaAssets}
           uploading={uploading}
+          onAddVideo={addVideoLink}
           onRemove={removeAsset}
           onSkip={nextStep}
           onUpload={uploadImages}
@@ -273,6 +306,7 @@ function PostEditorForm({
           caption={caption}
           form={form}
           images={images}
+          videos={videos}
           language={language}
           partners={data.partners}
           platform={selectedPlatform}
@@ -379,28 +413,33 @@ function PlatformStep({
   )
 }
 
-function ImagesStep({
-  images,
+function MediaStep({
   language,
+  mediaAssets,
   uploading,
+  onAddVideo,
   onRemove,
   onSkip,
   onUpload,
 }: {
-  images: PostAsset[]
   language: ReturnType<typeof useAppContext>["language"]
+  mediaAssets: PostAsset[]
   uploading: boolean
-  onRemove: (index: number) => void
+  onAddVideo: (url: string) => void
+  onRemove: (asset: PostAsset) => void
   onSkip: () => void
   onUpload: (files: FileList | null) => void
 }) {
+  const [videoUrl, setVideoUrl] = useState("")
+  const { images, videos } = splitPostAssets(mediaAssets)
+
   return (
     <Card size="sm">
       <CardHeader className="pb-0">
-        <CardTitle>{t(language, "images")}</CardTitle>
-        <p className="text-xs text-muted-foreground">{t(language, "imagesOptionalHint")}</p>
+        <CardTitle>{t(language, "media")}</CardTitle>
+        <p className="text-xs text-muted-foreground">{t(language, "mediaOptionalHint")}</p>
       </CardHeader>
-      <CardContent className="space-y-3 pt-3">
+      <CardContent className="space-y-4 pt-3">
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-center">
           <Upload className="size-6 text-muted-foreground" />
           <span className="font-medium">
@@ -419,9 +458,36 @@ function ImagesStep({
           />
         </label>
 
-        {images.length > 0 ? (
+        <div className="space-y-2 rounded-lg border border-dashed border-border bg-muted/20 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <Link2 className="size-4 text-muted-foreground" />
+            {t(language, "videoLink")}
+          </div>
+          <p className="text-xs text-muted-foreground">{t(language, "videoLinkHint")}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              placeholder={t(language, "videoLinkPlaceholder")}
+              type="url"
+              value={videoUrl}
+              onChange={(event) => setVideoUrl(event.target.value)}
+            />
+            <Button
+              className="shrink-0 sm:w-auto"
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                onAddVideo(videoUrl)
+                setVideoUrl("")
+              }}
+            >
+              {t(language, "addVideo")}
+            </Button>
+          </div>
+        </div>
+
+        {mediaAssets.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {images.map((asset, index) => (
+            {images.map((asset) => (
               <div
                 key={asset.id ?? asset.asset_url}
                 className="overflow-hidden rounded-lg border border-border"
@@ -436,7 +502,30 @@ function ImagesStep({
                     className="w-full"
                     type="button"
                     variant="outline"
-                    onClick={() => onRemove(index)}
+                    onClick={() => onRemove(asset)}
+                  >
+                    {t(language, "delete")}
+                  </Button>
+                </div>
+              </div>
+            ))}
+            {videos.map((asset) => (
+              <div
+                key={asset.id ?? asset.asset_url}
+                className="overflow-hidden rounded-lg border border-border"
+              >
+                <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-muted/50 p-4 text-center">
+                  <Link2 className="size-8 text-muted-foreground" />
+                  <p className="line-clamp-3 text-xs text-muted-foreground">
+                    {asset.asset_url}
+                  </p>
+                </div>
+                <div className="p-2">
+                  <Button
+                    className="w-full"
+                    type="button"
+                    variant="outline"
+                    onClick={() => onRemove(asset)}
                   >
                     {t(language, "delete")}
                   </Button>
@@ -445,10 +534,10 @@ function ImagesStep({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">{t(language, "noImagesYet")}</p>
+          <p className="text-sm text-muted-foreground">{t(language, "noMediaYet")}</p>
         )}
         <Button className="w-full sm:w-auto" type="button" variant="outline" onClick={onSkip}>
-          {t(language, "skipImages")}
+          {t(language, "skipMedia")}
         </Button>
       </CardContent>
     </Card>
@@ -459,6 +548,7 @@ function ContentStep({
   caption,
   form,
   images,
+  videos,
   language,
   partners,
   platform,
@@ -468,6 +558,7 @@ function ContentStep({
   caption: string
   form: PostFormState
   images: PostAsset[]
+  videos: PostAsset[]
   language: ReturnType<typeof useAppContext>["language"]
   partners: ReturnType<typeof useAppContext>["data"]["partners"]
   platform?: Platform
@@ -601,6 +692,7 @@ function ContentStep({
           platformKey={platform?.platform_key}
           caption={caption}
           images={images}
+          videos={videos}
           language={language}
           partner={selectedPartner}
         />
@@ -613,12 +705,14 @@ function PlatformPreview({
   platformKey,
   caption,
   images,
+  videos,
   language,
   partner,
 }: {
   platformKey?: string
   caption: string
   images: PostAsset[]
+  videos: PostAsset[]
   language: ReturnType<typeof useAppContext>["language"]
   partner: Partner | null
 }) {
@@ -631,6 +725,7 @@ function PlatformPreview({
         <PlatformFeedPost
           caption={previewCaption}
           images={images}
+          videos={videos}
           partner={partner}
           platformKey={platformKey}
           showChrome={false}

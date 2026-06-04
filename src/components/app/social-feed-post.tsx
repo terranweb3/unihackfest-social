@@ -1,12 +1,15 @@
 import type { ReactNode } from "react"
 import {
+  ExternalLink,
   MessageCircle,
   MoreHorizontal,
+  Play,
   Send,
   Share2,
   ThumbsUp,
 } from "lucide-react"
 
+import { parseVideoEmbed } from "@/lib/post-media"
 import type { Partner, PostAsset } from "@/lib/socials-types"
 import { cn } from "@/lib/utils"
 
@@ -44,6 +47,77 @@ export function PartnerAvatar({
     >
       {fallback}
     </span>
+  )
+}
+
+export function SocialFeedVideoBlock({
+  videos,
+  maxHeight = "max-h-[420px]",
+}: {
+  videos: PostAsset[]
+  maxHeight?: string
+}) {
+  const visible = videos.filter((asset) => asset.asset_url.trim())
+  if (visible.length === 0) return null
+
+  return (
+    <div className="space-y-2 border-y border-[#ced0d4] bg-black/[0.03] py-2">
+      {visible.map((asset) => {
+        const parsed = parseVideoEmbed(asset.asset_url)
+        if (!parsed) return null
+
+        if (parsed.embedUrl && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(parsed.watchUrl)) {
+          return (
+            <video
+              key={asset.id ?? asset.asset_url}
+              className={cn("w-full bg-black object-contain", maxHeight)}
+              controls
+              playsInline
+              preload="metadata"
+              src={parsed.embedUrl}
+            />
+          )
+        }
+
+        if (parsed.embedUrl) {
+          return (
+            <div
+              key={asset.id ?? asset.asset_url}
+              className={cn("relative aspect-video w-full bg-black", maxHeight)}
+            >
+              <iframe
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="absolute inset-0 size-full border-0"
+                src={parsed.embedUrl}
+                title={parsed.provider}
+              />
+            </div>
+          )
+        }
+
+        return (
+          <a
+            key={asset.id ?? asset.asset_url}
+            className="mx-3 flex items-center gap-3 rounded-lg border border-[#ced0d4] bg-white p-3 transition hover:bg-[#f0f2f5]"
+            href={parsed.watchUrl}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#1877f2]/10 text-[#1877f2]">
+              <Play className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{parsed.provider}</span>
+              <span className="block truncate text-xs text-[#65676b]">
+                {parsed.watchUrl}
+              </span>
+            </span>
+            <ExternalLink className="size-4 shrink-0 text-[#65676b]" />
+          </a>
+        )
+      })}
+    </div>
   )
 }
 
@@ -119,14 +193,39 @@ type FeedPostProps = {
   caption: string
   downloadableImages?: boolean
   images: PostAsset[]
+  videos?: PostAsset[]
   partner: Partner | null
   showChrome?: boolean
+}
+
+function SocialFeedMedia({
+  downloadableImages = false,
+  images,
+  maxHeight,
+  videos = [],
+}: {
+  downloadableImages?: boolean
+  images: PostAsset[]
+  maxHeight?: string
+  videos?: PostAsset[]
+}) {
+  return (
+    <>
+      <SocialFeedVideoBlock maxHeight={maxHeight} videos={videos} />
+      <SocialFeedImageGrid
+        downloadable={downloadableImages}
+        images={images}
+        maxHeight={maxHeight}
+      />
+    </>
+  )
 }
 
 export function FacebookFeedPost({
   caption,
   downloadableImages = false,
   images,
+  videos = [],
   partner,
   showChrome = true,
 }: FeedPostProps) {
@@ -151,7 +250,11 @@ export function FacebookFeedPost({
       <p className="whitespace-pre-wrap px-3 pt-2 pb-1 text-[15px] leading-[1.3333]">
         {caption}
       </p>
-      <SocialFeedImageGrid downloadable={downloadableImages} images={images} />
+      <SocialFeedMedia
+        downloadableImages={downloadableImages}
+        images={images}
+        videos={videos}
+      />
 
       {showChrome ? (
         <footer className="px-3 pb-2 pt-1">
@@ -190,6 +293,7 @@ export function LinkedInFeedPost({
   caption,
   downloadableImages = false,
   images,
+  videos = [],
   partner,
   showChrome = true,
 }: FeedPostProps) {
@@ -217,7 +321,12 @@ export function LinkedInFeedPost({
         <MoreHorizontal className="size-4 shrink-0 text-[#666]" />
       </header>
       <p className="whitespace-pre-wrap px-3 pt-2 pb-1 text-sm leading-[1.4]">{caption}</p>
-      <SocialFeedImageGrid downloadable={downloadableImages} images={images} maxHeight="max-h-[360px]" />
+      <SocialFeedMedia
+        downloadableImages={downloadableImages}
+        images={images}
+        maxHeight="max-h-[360px]"
+        videos={videos}
+      />
       {showChrome ? (
         <footer className="grid grid-cols-4 border-t border-[#e0e0e0] px-1 py-0.5 text-xs font-semibold text-[#666]">
           {["Like", "Comment", "Repost", "Send"].map((item) => (
@@ -235,6 +344,7 @@ export function XFeedPost({
   caption,
   downloadableImages = false,
   images,
+  videos = [],
   partner,
   showChrome = false,
 }: FeedPostProps) {
@@ -250,9 +360,13 @@ export function XFeedPost({
             <span className="font-normal text-[#536471]"> · bây giờ</span>
           </p>
           <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-5">{caption}</p>
-          {images.length > 0 ? (
+          {images.length > 0 || videos.length > 0 ? (
             <div className="mt-2 overflow-hidden rounded-xl border border-[#cfd9de]">
-              <SocialFeedImageGrid downloadable={downloadableImages} images={images} />
+              <SocialFeedMedia
+                downloadableImages={downloadableImages}
+                images={images}
+                videos={videos}
+              />
             </div>
           ) : null}
           {showChrome ? (
@@ -274,6 +388,7 @@ export function PlatformFeedPost({
   caption,
   downloadableImages = false,
   images,
+  videos = [],
   partner,
   showChrome = false,
 }: FeedPostProps & { platformKey?: string }) {
@@ -283,6 +398,7 @@ export function PlatformFeedPost({
         caption={caption}
         downloadableImages={downloadableImages}
         images={images}
+        videos={videos}
         partner={partner}
         showChrome={showChrome}
       />
@@ -295,6 +411,7 @@ export function PlatformFeedPost({
         caption={caption}
         downloadableImages={downloadableImages}
         images={images}
+        videos={videos}
         partner={partner}
         showChrome={showChrome}
       />
@@ -306,6 +423,7 @@ export function PlatformFeedPost({
       caption={caption}
       downloadableImages={downloadableImages}
       images={images}
+      videos={videos}
       partner={partner}
       showChrome={showChrome}
     />

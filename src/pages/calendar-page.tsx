@@ -28,16 +28,14 @@ export { ScheduledPostCard } from "@/components/app/social-post-preview"
 import { useAppContext } from "@/app/app-context"
 import { t } from "@/lib/i18n"
 import { deletePost, platformCaption } from "@/lib/socials-api"
-import type { Partner, PostAsset, SocialPost } from "@/lib/socials-types"
+import type { Partner, SocialPost } from "@/lib/socials-types"
+import { splitPostAssets } from "@/lib/post-media"
 import { cn } from "@/lib/utils"
 
 const weekDays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 
 type CalendarViewMode = "month" | "week"
 
-function visibleImages(assets: PostAsset[]) {
-  return assets.filter((asset) => asset.asset_url.trim())
-}
 
 function selectedPlatformCaption(post: Pick<SocialPost, "platforms" | "platform_content" | "content_vi" | "content_en">) {
   const platformKey = post.platforms[0]?.platform_key ?? ""
@@ -514,7 +512,7 @@ function CalendarPostButton({
   const partners = post.visibility
     .map((entry) => entry.partner?.name ?? entry.partner_id.slice(0, 6))
     .join(", ")
-  const hasImages = visibleImages(post.assets).length > 0
+  const { hasImages, hasVideos } = splitPostAssets(post.assets)
   const notePreview = post.internal_notes?.trim()
 
   if (compact) {
@@ -540,9 +538,14 @@ function CalendarPostButton({
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <StatusBadge compact status={post.status} language={language} />
           {post.published_url ? <PublishedBadge post={post} compact /> : null}
-          {!hasImages ? (
+          {!hasImages && !hasVideos ? (
             <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
-              {t(language, "noImagesYet")}
+              {t(language, "noMediaYet")}
+            </Badge>
+          ) : null}
+          {hasVideos ? (
+            <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
+              {t(language, "hasVideo")}
             </Badge>
           ) : null}
           {platform ? (
@@ -578,9 +581,14 @@ function CalendarPostButton({
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {post.published_url ? <PublishedBadge post={post} compact /> : null}
         <StatusBadge compact status={post.status} language={language} />
-        {!hasImages ? (
+        {!hasImages && !hasVideos ? (
           <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
-            {t(language, "noImagesYet")}
+            {t(language, "noMediaYet")}
+          </Badge>
+        ) : null}
+        {hasVideos ? (
+          <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
+            {t(language, "hasVideo")}
           </Badge>
         ) : null}
         {partners ? (

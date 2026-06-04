@@ -5,15 +5,12 @@ import { useParams } from "react-router-dom"
 import { useAppContext } from "@/app/app-context"
 import { Button } from "@/components/ui/button"
 import { platformCaption } from "@/lib/socials-api"
+import { splitPostAssets } from "@/lib/post-media"
 import { ScheduledPostCard } from "@/pages/calendar-page"
 
 function postCaption(post: Parameters<typeof ScheduledPostCard>[0]["post"]) {
   const platformKey = post.platforms[0]?.platform_key ?? ""
   return platformCaption(post.platform_content, platformKey) || post.content_vi || post.content_en
-}
-
-function visibleImages(post: Parameters<typeof ScheduledPostCard>[0]["post"]) {
-  return post.assets.filter((asset) => asset.asset_url.trim())
 }
 
 function imageFileName(postTitle: string, index: number, url: string) {
@@ -46,7 +43,7 @@ export function PublicPostPage() {
 
   const currentPost = post
   const caption = postCaption(currentPost)
-  const images = visibleImages(currentPost)
+  const { images, videos } = splitPostAssets(currentPost.assets)
 
   async function copyContent() {
     await navigator.clipboard.writeText(caption)
@@ -92,6 +89,13 @@ export function PublicPostPage() {
             >
               <Download />
               {images.length > 1 ? "Tải ảnh đầu" : "Tải ảnh"}
+            </Button>
+          ) : null}
+          {videos[0] ? (
+            <Button asChild type="button" variant="outline">
+              <a href={videos[0].asset_url} rel="noreferrer" target="_blank">
+                Mở video
+              </a>
             </Button>
           ) : null}
         </div>

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase"
+import { isVideoUrl } from "@/lib/post-media"
 import type {
   AppData,
   AdminCreateUserInput,
@@ -151,7 +152,9 @@ export function emptyPostForm(): PostFormState {
     published_url: "",
     published_at: "",
     partner_ids: [],
-    assets: [{ asset_url: "", description: "", note: "", sort_order: 0 }],
+    assets: [
+      { asset_url: "", asset_type: "image", description: "", note: "", sort_order: 0 },
+    ],
   }
 }
 
@@ -180,11 +183,20 @@ export function postToForm(post: SocialPost): PostFormState {
       post.assets.length > 0
         ? post.assets.map((asset, index) => ({
             ...asset,
+            asset_type: asset.asset_type === "video" ? "video" : "image",
             description: asset.description ?? "",
             note: asset.note ?? "",
             sort_order: index,
           }))
-        : [{ asset_url: "", description: "", note: "", sort_order: 0 }],
+        : [
+            {
+              asset_url: "",
+              asset_type: "image",
+              description: "",
+              note: "",
+              sort_order: 0,
+            },
+          ],
   }
 }
 
@@ -213,7 +225,11 @@ function normalizePost(post: RawPost | PublicRawPost): SocialPost {
             }
           : undefined,
       })) ?? [],
-    assets: post.post_assets ?? [],
+    assets: (post.post_assets ?? []).map((asset) => ({
+      ...asset,
+      asset_type:
+        asset.asset_type === "video" || isVideoUrl(asset.asset_url) ? "video" : "image",
+    })),
   }
 }
 
@@ -455,6 +471,8 @@ async function replacePostRelations(postId: string, form: PostFormState) {
     .map((asset, index) => ({
       post_id: postId,
       asset_url: asset.asset_url.trim(),
+      asset_type:
+        asset.asset_type === "video" || isVideoUrl(asset.asset_url) ? "video" : "image",
       description: asset.description || null,
       note: asset.note || null,
       sort_order: index,

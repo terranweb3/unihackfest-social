@@ -11,12 +11,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { t } from "@/lib/i18n"
 import { platformCaption } from "@/lib/socials-api"
-import type { Language, PostAsset, SocialPost } from "@/lib/socials-types"
+import { splitPostAssets } from "@/lib/post-media"
+import type { Language, SocialPost } from "@/lib/socials-types"
 import { cn } from "@/lib/utils"
-
-function visibleImages(assets: PostAsset[]) {
-  return assets.filter((asset) => asset.asset_url.trim())
-}
 
 function postCaption(
   post: Pick<SocialPost, "platforms" | "platform_content" | "content_vi" | "content_en">
@@ -66,9 +63,8 @@ export function ScheduledPostCard({
 }) {
   const platform = post.platforms[0]
   const caption = postCaption(post) || t(language, "emptyContent")
-  const images = visibleImages(post.assets)
+  const { images, videos, hasImages, hasVideos } = splitPostAssets(post.assets)
   const partner = post.visibility[0]?.partner ?? null
-  const hasImages = images.length > 0
 
   return (
     <div className={cn("space-y-2", compact && "space-y-1.5")}>
@@ -76,9 +72,14 @@ export function ScheduledPostCard({
         <div className="flex flex-wrap items-center gap-1">
           {post.published_url ? <PublishedBadge post={post} compact /> : null}
           <StatusBadge compact status={post.status} language={language} />
-          {!hasImages ? (
+          {!hasImages && !hasVideos ? (
             <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
-              {t(language, "noImagesYet")}
+              {t(language, "noMediaYet")}
+            </Badge>
+          ) : null}
+          {hasVideos ? (
+            <Badge className="h-5 gap-0.5 px-1.5 text-[10px]" variant="secondary">
+              {t(language, "hasVideo")}
             </Badge>
           ) : null}
           <Badge className="h-5 px-1.5 text-[10px]" variant="outline">
@@ -112,6 +113,7 @@ export function ScheduledPostCard({
           caption={caption}
           downloadableImages={downloadableImages}
           images={images}
+          videos={videos}
           partner={partner}
           platformKey={platform?.platform_key}
           showChrome={showFeedChrome}

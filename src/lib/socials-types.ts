@@ -44,10 +44,13 @@ export type Platform = {
   is_active: boolean
 }
 
+export type AssetType = "image" | "video"
+
 export type PostAsset = {
   id?: string
   post_id?: string
   asset_url: string
+  asset_type?: AssetType
   description: string | null
   note: string | null
   sort_order: number
