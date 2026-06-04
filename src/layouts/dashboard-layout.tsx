@@ -5,13 +5,16 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react"
-import { Link, Outlet, useNavigate } from "react-router-dom"
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 
 import type { AppContext } from "@/app/app-context"
+import { AppLogo } from "@/components/app/app-logo"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { t } from "@/lib/i18n"
+import { isCalendarRoute } from "@/lib/routes"
 import { supabase } from "@/lib/supabase"
+import { cn } from "@/lib/utils"
 
 export function DashboardLayout({
   context,
@@ -22,6 +25,8 @@ export function DashboardLayout({
 }) {
   const { data, language, reload, setLanguage } = context
   const navigate = useNavigate()
+  const location = useLocation()
+  const calendarRoute = isCalendarRoute(location.pathname)
   const navItems = [
     { href: "/", label: t(language, "postSchedule"), icon: CalendarDays },
     { href: "/admin/partners", label: t(language, "partners"), icon: Users },
@@ -33,12 +38,17 @@ export function DashboardLayout({
   }
 
   return (
-    <main className="min-h-svh bg-background text-foreground">
+    <main className="flex min-h-svh w-full flex-col bg-background text-foreground">
       <div className="grid min-h-svh md:grid-cols-[260px_1fr]">
         <aside className="border-b border-border bg-muted/30 p-3 md:border-b-0 md:border-r md:p-4">
-          <div className="mb-4 space-y-0.5">
-            <h1 className="text-base font-semibold leading-snug">{t(language, "appName")}</h1>
-            <p className="text-sm text-muted-foreground">{data.profile?.email}</p>
+          <div className="mb-4 space-y-2">
+            <AppLogo
+              className="w-full"
+              imageClassName="size-9"
+              name={t(language, "appName")}
+              to="/"
+            />
+            <p className="truncate text-xs text-muted-foreground">{data.profile?.email}</p>
           </div>
           <nav className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
             {navItems.map((item) => (
@@ -82,7 +92,12 @@ export function DashboardLayout({
           </div>
         </aside>
 
-        <section className="page-shell min-w-0">
+        <section
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            calendarRoute ? "min-h-0" : "page-shell"
+          )}
+        >
           {error ? (
             <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}

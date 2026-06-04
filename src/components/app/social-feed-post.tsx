@@ -321,7 +321,7 @@ export function SocialFeedCanvas({
 }) {
   return (
     <div className={cn("rounded-lg bg-[#f0f2f5] p-2", className)}>
-      <div className="mx-auto w-full max-w-[500px]">{children}</div>
+      <div className="mx-auto w-full max-w-[560px] lg:max-w-none">{children}</div>
     </div>
   )
 }

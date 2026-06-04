@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { Languages } from "lucide-react"
 
+import { AppLogo } from "@/components/app/app-logo"
 import { Field } from "@/components/app/form-field"
 import { Button } from "@/components/ui/button"
 import {
@@ -59,10 +60,15 @@ export function LoginPage({
         <div className="grid items-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="space-y-5">
             <div className="space-y-3">
+              <AppLogo
+                imageClassName="size-14"
+                name={t(language, "appName")}
+                to={null}
+              />
               <p className="text-sm font-medium uppercase text-muted-foreground">
                 UniHackFest operations
               </p>
-              <h1 className="max-w-3xl text-4xl font-semibold tracking-tight md:text-6xl">
+              <h1 className="max-w-3xl text-3xl font-semibold tracking-tight md:text-5xl">
                 {t(language, "appName")}
               </h1>
               <p className="max-w-2xl text-lg text-muted-foreground">

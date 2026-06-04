@@ -6,7 +6,7 @@ export const APP_NAME = "UniHackfest · Lịch đăng bài"
 export const APP_DESCRIPTION =
   "Soạn bài viết mẫu, lên lịch đăng mạng xã hội và chia sẻ cho đối tác UniHackfest."
 
-export const APP_THEME_COLOR = "#863bff"
+export const APP_THEME_COLOR = "#7ec8f0"
 
 export function resolveDocumentTitle(pathname: string, language: Language) {
   if (pathname === "/login") return t(language, "login")

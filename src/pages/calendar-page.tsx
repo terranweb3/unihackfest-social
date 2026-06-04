@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react"
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -20,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { PageHeader } from "@/components/app/page-header"
 import { PostInternalNotes } from "@/components/app/post-internal-notes"
 import { ScheduledPostCard } from "@/components/app/social-post-preview"
 import { formatSchedule, formatScheduleTime } from "@/components/app/time"
@@ -129,28 +127,31 @@ export function CalendarPage() {
   }), [data.posts])
 
   return (
-    <div className="page-stack">
-      <PageHeader
-        title={routePartner ? `Lịch đăng bài ${routePartner.name}` : t(language, "postSchedule")}
-        description={
-          routePartner
-            ? "Các bài viết mẫu dành riêng cho đối tác này."
-            : t(language, "postScheduleHint")
-        }
-        action={
-          isAdmin ? (
-            <div className="flex gap-2">
-              <Button asChild variant="outline">
-                <Link to="/admin/partners">Đối tác</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/admin/posts/new">{t(language, "createSamplePost")}</Link>
-              </Button>
-            </div>
-          ) : null
-        }
-      />
+    <div className="flex min-h-0 w-full flex-1 flex-col">
+      <div className="calendar-chrome flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b py-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+            {routePartner ? `Lịch đăng bài ${routePartner.name}` : t(language, "postSchedule")}
+          </h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {routePartner
+              ? "Các bài viết mẫu dành riêng cho đối tác này."
+              : t(language, "postScheduleHint")}
+          </p>
+        </div>
+        {isAdmin ? (
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            <Button asChild size="sm" variant="outline">
+              <Link to="/admin/partners">Đối tác</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link to="/admin/posts/new">{t(language, "createSamplePost")}</Link>
+            </Button>
+          </div>
+        ) : null}
+      </div>
       <ScheduleCalendar
+        className="min-h-0 flex-1"
         isAdmin={isAdmin}
         language={language}
         partners={data.partners}
@@ -163,6 +164,7 @@ export function CalendarPage() {
 }
 
 function ScheduleCalendar({
+  className,
   isAdmin,
   language,
   partners,
@@ -170,6 +172,7 @@ function ScheduleCalendar({
   routePartner,
   posts,
 }: {
+  className?: string
   isAdmin: boolean
   language: "vi" | "en"
   partners: Partner[]
@@ -257,23 +260,22 @@ function ScheduleCalendar({
 
   return (
     <>
-      <Card size="sm">
-        <CardHeader className="gap-2 pb-0 md:grid-cols-[1fr_auto] md:items-center">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarDays className="size-5" />
-              Lịch đăng bài
-            </CardTitle>
-            <CardDescription>
-              {periodPostCount} bài trong {viewMode === "month" ? "tháng" : "tuần"} ·{" "}
-              {draftPosts.length} {t(language, "draft").toLowerCase()} ·{" "}
-              {unscheduledPosts.length} {t(language, "unscheduledSection").toLowerCase()}
-            </CardDescription>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-            <div className="inline-flex rounded-lg border bg-muted/30 p-0.5">
+      <div
+        className={cn(
+          "flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background",
+          className
+        )}
+      >
+        <div className="calendar-chrome flex flex-wrap items-center justify-between gap-2 border-b py-2">
+          <p className="text-xs text-muted-foreground">
+            {periodPostCount} bài trong {viewMode === "month" ? "tháng" : "tuần"} ·{" "}
+            {draftPosts.length} {t(language, "draft").toLowerCase()} ·{" "}
+            {unscheduledPosts.length} {t(language, "unscheduledSection").toLowerCase()}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-md border bg-muted/30 p-0.5">
               <Button
-                className="h-8 px-3"
+                className="h-7 px-2.5"
                 size="sm"
                 type="button"
                 variant={viewMode === "month" ? "default" : "ghost"}
@@ -282,7 +284,7 @@ function ScheduleCalendar({
                 {t(language, "calendarViewMonth")}
               </Button>
               <Button
-                className="h-8 px-3"
+                className="h-7 px-2.5"
                 size="sm"
                 type="button"
                 variant={viewMode === "week" ? "default" : "ghost"}
@@ -292,7 +294,7 @@ function ScheduleCalendar({
               </Button>
             </div>
             <Select value={partnerFilter} onValueChange={changePartnerFilter}>
-              <SelectTrigger className="w-full sm:w-56">
+              <SelectTrigger className="h-8 w-full sm:w-48">
                 <SelectValue placeholder="Lọc đối tác" />
               </SelectTrigger>
               <SelectContent>
@@ -309,6 +311,7 @@ function ScheduleCalendar({
             </Select>
             <div className="flex items-center gap-1">
               <Button
+                className="size-8"
                 size="icon"
                 variant="outline"
                 type="button"
@@ -317,7 +320,7 @@ function ScheduleCalendar({
                 <ChevronLeft className="size-4" />
               </Button>
               <Button
-                className="min-w-36"
+                className="h-8 min-w-32 px-2 text-sm"
                 variant="outline"
                 type="button"
                 onClick={goToCurrentPeriod}
@@ -325,6 +328,7 @@ function ScheduleCalendar({
                 {periodLabel}
               </Button>
               <Button
+                className="size-8"
                 size="icon"
                 variant="outline"
                 type="button"
@@ -334,9 +338,10 @@ function ScheduleCalendar({
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-3 pt-3">
-          <div className="grid grid-cols-7 rounded-md border bg-muted/30 text-center text-[11px] font-medium text-muted-foreground">
+        </div>
+
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="grid shrink-0 grid-cols-7 border-b bg-muted/30 text-center text-[11px] font-medium text-muted-foreground">
             {weekDays.map((day) => (
               <div key={day} className="border-r px-1 py-1.5 last:border-r-0">
                 {day}
@@ -344,35 +349,44 @@ function ScheduleCalendar({
             ))}
           </div>
 
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-2 md:grid-cols-7 md:gap-0 md:overflow-hidden md:rounded-lg md:border",
-              viewMode === "month" && "md:grid-rows-6"
-            )}
-          >
-            {calendarDays.map((day) => (
-              <CalendarDayCell
-                key={dateKey(day)}
-                day={day}
-                dayPosts={postsByDay.get(dateKey(day)) ?? []}
-                isOutsidePeriod={
-                  viewMode === "month" && day.getMonth() !== cursor.getMonth()
-                }
-                isToday={dateKey(day) === dateKey(new Date())}
-                language={language}
-                viewMode={viewMode}
-                onSelectPost={setSelectedPost}
-              />
-            ))}
-          </div>
+          {filteredPosts.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+              {t(language, "noPosts")}
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "grid min-h-0 flex-1 grid-cols-1 md:grid-cols-7 md:gap-0",
+                viewMode === "month" && "md:grid-rows-6"
+              )}
+            >
+              {calendarDays.map((day) => (
+                <CalendarDayCell
+                  key={dateKey(day)}
+                  day={day}
+                  dayPosts={postsByDay.get(dateKey(day)) ?? []}
+                  isOutsidePeriod={
+                    viewMode === "month" && day.getMonth() !== cursor.getMonth()
+                  }
+                  isToday={dateKey(day) === dateKey(new Date())}
+                  language={language}
+                  viewMode={viewMode}
+                  onSelectPost={setSelectedPost}
+                />
+              ))}
+            </div>
+          )}
+        </div>
 
+        {(draftPosts.length > 0 || unscheduledPosts.length > 0) ? (
+        <div className="calendar-chrome max-h-[min(40vh,20rem)] shrink-0 space-y-2 overflow-y-auto border-t py-3">
           {draftPosts.length ? (
-            <div className="rounded-lg border border-dashed border-amber-200/80 bg-amber-50/40 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <div className="rounded-md border border-dashed border-amber-200/80 bg-amber-50/40 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/20">
               <h3 className="text-sm font-medium">{t(language, "draftsSection")}</h3>
               <p className="mb-2 text-xs text-muted-foreground">
                 {t(language, "draftsSectionHint")}
               </p>
-              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {draftPosts.map((post) => (
                   <CalendarPostButton
                     key={post.id}
@@ -386,11 +400,11 @@ function ScheduleCalendar({
           ) : null}
 
           {unscheduledPosts.length ? (
-            <div className="rounded-lg border p-3">
+            <div className="rounded-md border p-2.5">
               <h3 className="mb-2 text-sm font-medium">
                 {t(language, "unscheduledSection")}
               </h3>
-              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {unscheduledPosts.map((post) => (
                   <CalendarPostButton
                     key={post.id}
@@ -402,14 +416,9 @@ function ScheduleCalendar({
               </div>
             </div>
           ) : null}
-
-          {filteredPosts.length === 0 ? (
-            <div className="rounded-lg border p-4 text-sm text-muted-foreground">
-              {t(language, "noPosts")}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+        </div>
+        ) : null}
+      </div>
 
       <PostPreviewDialog
         language={language}
@@ -449,8 +458,8 @@ function CalendarDayCell({
   return (
     <div
       className={cn(
-        "flex min-h-28 flex-col border bg-background p-1.5 md:min-h-0 md:border-0 md:border-r md:border-b md:last:border-r-0",
-        isWeekView ? "md:min-h-[min(50vh,20rem)]" : "md:h-28",
+        "flex min-h-28 flex-col border bg-background p-1.5 md:h-full md:min-h-0 md:border-0 md:border-r md:border-b md:last:border-r-0",
+        !isWeekView && "md:min-h-0",
         isOutsidePeriod && "bg-muted/30 text-muted-foreground"
       )}
     >
@@ -679,7 +688,7 @@ function PostPreviewDialog({
 
   return (
     <Dialog open={Boolean(post)} onOpenChange={onOpenChange}>
-      <DialogContent className="grid max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="grid max-h-[90vh] w-[min(100vw-2rem,56rem)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogHeader className="border-b px-3 py-3 pr-12">
           <DialogTitle className="text-base">{post.title}</DialogTitle>
           <DialogDescription className="text-xs">
