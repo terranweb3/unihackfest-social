@@ -35,7 +35,7 @@ import { formatSchedule, formatScheduleTime } from "@/components/app/time"
 import { StatusBadge } from "@/components/app/status-badge"
 import { useAppContext } from "@/app/app-context"
 import { t } from "@/lib/i18n"
-import { platformCaption } from "@/lib/socials-api"
+import { deletePost, platformCaption } from "@/lib/socials-api"
 import type { Partner, PostAsset, SocialPost } from "@/lib/socials-types"
 import { cn } from "@/lib/utils"
 
@@ -118,7 +118,7 @@ function buildCalendarDays(cursor: Date, viewMode: CalendarViewMode) {
 
 export function CalendarPage() {
   const { partnerSlug } = useParams()
-  const { data, isAdmin, language } = useAppContext()
+  const { data, isAdmin, language, reload } = useAppContext()
   const routePartner = data.partners.find((partner) => partner.slug === partnerSlug)
   const posts = useMemo(() => [...data.posts].sort((left, right) => {
     const leftTime = left.scheduled_at ? new Date(left.scheduled_at).getTime() : 0
@@ -160,6 +160,7 @@ export function CalendarPage() {
         isAdmin={isAdmin}
         language={language}
         partners={data.partners}
+        reload={reload}
         routePartner={routePartner}
         posts={posts}
       />
@@ -171,12 +172,14 @@ function ScheduleCalendar({
   isAdmin,
   language,
   partners,
+  reload,
   routePartner,
   posts,
 }: {
   isAdmin: boolean
   language: "vi" | "en"
   partners: Partner[]
+  reload: () => Promise<void>
   routePartner?: Partner
   posts: SocialPost[]
 }) {
@@ -396,6 +399,10 @@ function ScheduleCalendar({
         language={language}
         isAdmin={isAdmin}
         post={selectedPost}
+        onDeleted={async () => {
+          setSelectedPost(null)
+          await reload()
+        }}
         onOpenChange={(open) => {
           if (!open) setSelectedPost(null)
         }}
@@ -595,13 +602,33 @@ function PostPreviewDialog({
   isAdmin,
   language,
   post,
+  onDeleted,
   onOpenChange,
 }: {
   isAdmin: boolean
   language: "vi" | "en"
   post: SocialPost | null
+  onDeleted: () => Promise<void>
   onOpenChange: (open: boolean) => void
 }) {
+  const [deleting, setDeleting] = useState(false)
+
+  async function handleDelete() {
+    if (!post || !isAdmin) return
+    if (!window.confirm(t(language, "deletePostConfirm"))) return
+
+    setDeleting(true)
+    try {
+      await deletePost(post.id)
+      onOpenChange(false)
+      await onDeleted()
+    } catch (nextError) {
+      window.alert((nextError as Error).message)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   if (!post) {
     return <Dialog open={false} onOpenChange={onOpenChange} />
   }
@@ -616,12 +643,22 @@ function PostPreviewDialog({
         <div className="min-h-0 overflow-y-auto p-4">
           <ScheduledPostCard language={language} post={post} compact />
         </div>
-        <DialogFooter className="mx-0 mb-0 rounded-none bg-background/95 p-3">
+        <DialogFooter className="mx-0 mb-0 flex-wrap gap-2 rounded-none bg-background/95 p-3">
+          {isAdmin ? (
+            <Button
+              disabled={deleting}
+              type="button"
+              variant="destructive"
+              onClick={handleDelete}
+            >
+              {deleting ? t(language, "deleting") : t(language, "delete")}
+            </Button>
+          ) : null}
           <Button asChild variant="outline">
             <Link to={`/posts/${post.id}`}>Xem trang bài viết</Link>
           </Button>
           {isAdmin ? (
-            <Button asChild>
+            <Button asChild disabled={deleting}>
               <Link to={`/admin/posts/${post.id}`}>{t(language, "edit")}</Link>
             </Button>
           ) : null}

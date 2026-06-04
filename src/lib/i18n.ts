@@ -104,6 +104,8 @@ export const copy: Copy = {
     contactEmailsPlaceholder: "Email liên hệ, mỗi dòng một email",
     deletePartnerConfirm:
       "Xoá đối tác này? Tài khoản đang gắn với đối tác sẽ bị bỏ liên kết.",
+    deletePostConfirm: "Xoá bài đăng này? Hành động không thể hoàn tác.",
+    deleting: "Đang xoá...",
     notes: "Ghi chú",
     roleVi: "Phân loại tiếng Việt",
     roleEn: "Phân loại tiếng Anh",
@@ -227,6 +229,8 @@ export const copy: Copy = {
     contactEmailsPlaceholder: "Contact emails, one per line",
     deletePartnerConfirm:
       "Delete this partner? Accounts linked to this partner will be unlinked.",
+    deletePostConfirm: "Delete this post? This cannot be undone.",
+    deleting: "Deleting...",
     notes: "Notes",
     roleVi: "Vietnamese category",
     roleEn: "English category",

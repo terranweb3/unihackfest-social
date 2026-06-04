@@ -20,6 +20,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { t } from "@/lib/i18n"
 import {
+  deletePost,
   emptyPostForm,
   platformCaption,
   postToForm,
@@ -69,7 +70,7 @@ function PostEditorForm({
   existing?: SocialPost
 }) {
   const navigate = useNavigate()
-  const { data, language, reload } = context
+  const { data, isAdmin, language, reload } = context
   const [step, setStep] = useState<WizardStep>(
     existing ? "content" : "platform"
   )
@@ -78,7 +79,9 @@ function PostEditorForm({
   )
   const [message, setMessage] = useState("")
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const busy = saving || deleting || uploading
 
   const previewPlatforms = useMemo(
     () =>
@@ -113,6 +116,23 @@ function PostEditorForm({
       setMessage((nextError as Error).message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!form.id || !isAdmin) return
+    if (!window.confirm(t(language, "deletePostConfirm"))) return
+
+    setMessage("")
+    setDeleting(true)
+    try {
+      await deletePost(form.id)
+      await reload()
+      navigate("/")
+    } catch (nextError) {
+      setMessage((nextError as Error).message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -196,9 +216,21 @@ function PostEditorForm({
         description={t(language, "wizardEditorHint")}
         action={
           step === "content" ? (
-            <Button disabled={saving || uploading || !canContinueFromPlatform}>
-              {saving ? t(language, "saving") : t(language, "save")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {form.id && isAdmin ? (
+                <Button
+                  disabled={busy}
+                  type="button"
+                  variant="destructive"
+                  onClick={handleDelete}
+                >
+                  {deleting ? t(language, "deleting") : t(language, "delete")}
+                </Button>
+              ) : null}
+              <Button disabled={busy || !canContinueFromPlatform} type="submit">
+                {saving ? t(language, "saving") : t(language, "save")}
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -253,7 +285,7 @@ function PostEditorForm({
           {t(language, "previous")}
         </Button>
         {step !== "content" ? (
-          <Button type="button" disabled={uploading} onClick={nextStep}>
+          <Button type="button" disabled={busy} onClick={nextStep}>
             {t(language, "next")}
           </Button>
         ) : null}

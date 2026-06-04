@@ -370,6 +370,12 @@ export async function savePost(form: PostFormState, isAdmin: boolean) {
   return data.id as string
 }
 
+export async function deletePost(postId: string) {
+  const db = client()
+  const { error } = await db.from("posts").delete().eq("id", postId)
+  if (error) throw error
+}
+
 export async function uploadPostImage(file: File) {
   const db = client()
   const extension = file.name.split(".").pop()
