@@ -50,7 +50,12 @@ supabase secrets set SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 Local Supabase signup is disabled in `supabase/config.toml`. For the hosted project, disable Email signups in Supabase Dashboard Auth settings as well.
 
-When `terran@corelia.academy` is created in Supabase Auth, the database trigger creates its `profiles` row with `app_role = 'admin'`. Other manually created users become `partner` by default.
+When a bootstrap admin email is created in Supabase Auth, the database trigger sets `profiles.app_role = 'admin'`. Bootstrap admins are defined in `app_private.is_bootstrap_admin_email()` (see migration `20260604170000_bootstrap_admin_emails.sql`):
+
+- `terran@corelia.academy`
+- `buingockhanh08032003@gmail.com`
+
+Other manually created users become `partner` by default.
 
 If an Auth user already existed before the trigger was added, run the latest migration to backfill `profiles`:
 
@@ -58,12 +63,12 @@ If an Auth user already existed before the trigger was added, run the latest mig
 supabase migration up
 ```
 
-For a different bootstrap admin email, create the Auth user first and then run this in Supabase SQL editor:
+To add another bootstrap admin, append the email in `supabase/migrations/20260604170000_bootstrap_admin_emails.sql` (or a new migration that updates `app_private.is_bootstrap_admin_email`), run `supabase db push`, and ensure the user exists in Supabase Auth. For a one-off promotion without changing the function:
 
 ```sql
 update public.profiles
 set app_role = 'admin'
-where email = 'your-admin@email.com';
+where lower(email) = 'your-admin@email.com';
 ```
 
 Use Partners to add organizations such as MEXC, SOLANA, or UEF. Then use Settings to attach each account to its partner and optional partner category.
