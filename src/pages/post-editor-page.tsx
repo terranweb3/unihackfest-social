@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
 import { Check, Link2, Upload } from "lucide-react"
+
+import { PlatformIcon } from "@/components/app/platform-icon"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { useAppContext } from "@/app/app-context"
@@ -735,8 +737,3 @@ function PlatformPreview({
   )
 }
 
-function PlatformIcon({ platformKey }: { platformKey: string }) {
-  if (platformKey === "linkedin") return <span className="text-xs font-bold">in</span>
-  if (platformKey === "x") return <span className="text-sm font-bold">X</span>
-  return <span className="text-sm font-bold">f</span>
-}

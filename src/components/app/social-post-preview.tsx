@@ -5,6 +5,7 @@ import {
   PartnerAvatar,
   SocialFeedCanvas,
 } from "@/components/app/social-feed-post"
+import { PlatformIcon } from "@/components/app/platform-icon"
 import { formatSchedule } from "@/components/app/time"
 import { StatusBadge } from "@/components/app/status-badge"
 import { Badge } from "@/components/ui/badge"
@@ -20,6 +21,43 @@ function postCaption(
 ) {
   const platformKey = post.platforms[0]?.platform_key ?? ""
   return platformCaption(post.platform_content, platformKey) || post.content_vi || post.content_en
+}
+
+export function PostPlatformBanner({
+  language,
+  platform,
+  scheduledAt,
+}: {
+  language: Language
+  platform?: SocialPost["platforms"][number]
+  scheduledAt: string | null
+}) {
+  if (!platform) {
+    return (
+      <div className="rounded-md border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
+        {t(language, "noPlatformSet")}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2.5 rounded-md border bg-muted/40 px-3 py-2">
+      <PlatformIcon platformKey={platform.platform_key} />
+      <div className="min-w-0">
+        <p className="text-sm font-semibold leading-snug">
+          {t(language, "postOnPlatform")}{" "}
+          <span className="text-foreground">{platform.name}</span>
+        </p>
+        {scheduledAt ? (
+          <p className="text-xs text-muted-foreground">
+            {t(language, "scheduledFor")} {formatSchedule(scheduledAt)}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t(language, "previewForPlatform")}</p>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function PublishedBadge({
@@ -50,6 +88,7 @@ export function ScheduledPostCard({
   compact = false,
   downloadableImages = false,
   showMeta = true,
+  showPlatformLabel = false,
   showEdit = false,
   showFeedChrome = false,
 }: {
@@ -58,6 +97,7 @@ export function ScheduledPostCard({
   compact?: boolean
   downloadableImages?: boolean
   showMeta?: boolean
+  showPlatformLabel?: boolean
   showEdit?: boolean
   showFeedChrome?: boolean
 }) {
@@ -106,6 +146,14 @@ export function ScheduledPostCard({
             </Button>
           ) : null}
         </div>
+      ) : null}
+
+      {showPlatformLabel ? (
+        <PostPlatformBanner
+          language={language}
+          platform={platform}
+          scheduledAt={post.scheduled_at}
+        />
       ) : null}
 
       <SocialFeedCanvas className={cn(compact && "p-1.5")}>

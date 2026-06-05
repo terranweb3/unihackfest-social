@@ -700,7 +700,9 @@ function PostPreviewDialog({
         <DialogHeader className="border-b px-3 py-3 pr-12">
           <DialogTitle className="text-base">{post.title}</DialogTitle>
           <DialogDescription className="text-xs">
-            {formatSchedule(post.scheduled_at)}
+            {post.platforms[0]?.name
+              ? `${post.platforms[0].name} · ${formatSchedule(post.scheduled_at)}`
+              : formatSchedule(post.scheduled_at)}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-2 overflow-y-auto p-3">

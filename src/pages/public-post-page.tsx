@@ -105,6 +105,7 @@ export function PublicPostPage() {
           language={language}
           post={currentPost}
           showMeta={false}
+          showPlatformLabel
         />
       </div>
     </section>
