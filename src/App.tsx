@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import {
   BrowserRouter,
@@ -23,74 +23,165 @@ import { loadAppData, loadPublicAppData } from "@/lib/socials-api"
 import type { AppData, Language } from "@/lib/socials-types"
 import { isSupabaseConfigured, supabase } from "@/lib/supabase"
 
+const loadTimeoutMs = 12_000
+
+function timeoutMessage(label: string) {
+  return `Không tải được ${label} sau ${loadTimeoutMs / 1000} giây. Bấm Tải lại để thử lại.`
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function withTimeout<T>(promise: PromiseLike<T>, message: string) {
+  let timer: ReturnType<typeof setTimeout>
+
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), loadTimeoutMs)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
+
 function App() {
   const [language, setLanguage] = useState<Language>("vi")
   const [session, setSession] = useState<Session | null>(null)
   const [data, setData] = useState<AppData>(initialData)
   const [loading, setLoading] = useState(Boolean(supabase))
   const [error, setError] = useState("")
+  const requestIdRef = useRef(0)
+
+  const loadDataForSession = useCallback((currentSession: Session | null) => {
+    return currentSession ? loadAppData() : loadPublicAppData()
+  }, [])
 
   const reload = useCallback(async () => {
     if (!isSupabaseConfigured) return
+    const requestId = requestIdRef.current + 1
+    requestIdRef.current = requestId
     setError("")
-    const {
-      data: { session: currentSession },
-    } = await supabase!.auth.getSession()
-    const nextData = currentSession ? await loadAppData() : await loadPublicAppData()
+
+    let currentSession: Session | null = null
+    let sessionError = ""
+
+    try {
+      const { data: sessionData, error: nextSessionError } = await withTimeout(
+        supabase!.auth.getSession(),
+        timeoutMessage("phiên đăng nhập")
+      )
+      if (nextSessionError) throw nextSessionError
+      currentSession = sessionData.session
+    } catch (nextError) {
+      sessionError = errorMessage(nextError)
+    }
+
+    const nextData = await withTimeout(
+      loadDataForSession(currentSession),
+      timeoutMessage("dữ liệu")
+    )
+    if (requestId !== requestIdRef.current) return
+
+    setSession(currentSession)
     setData(nextData)
-  }, [])
+    if (sessionError) setError(sessionError)
+  }, [loadDataForSession])
 
   useEffect(() => {
-    if (!supabase) return
+    if (!supabase) {
+      return
+    }
+
+    let active = true
 
     async function hydrateSession() {
       if (!supabase) return
-      const { data: sessionData } = await supabase.auth.getSession()
-      setSession(sessionData.session)
-      await reload()
-      setLoading(false)
+      const requestId = requestIdRef.current + 1
+      requestIdRef.current = requestId
+      setError("")
+      setLoading(true)
+
+      let currentSession: Session | null = null
+      let sessionError = ""
+
+      try {
+        const { data: sessionData, error: nextSessionError } = await withTimeout(
+          supabase.auth.getSession(),
+          timeoutMessage("phiên đăng nhập")
+        )
+        if (nextSessionError) throw nextSessionError
+        currentSession = sessionData.session
+      } catch (nextError) {
+        sessionError = errorMessage(nextError)
+      }
+
+      try {
+        const nextData = await withTimeout(
+          loadDataForSession(currentSession),
+          timeoutMessage("dữ liệu")
+        )
+        if (!active || requestId !== requestIdRef.current) return
+
+        setSession(currentSession)
+        setData(nextData)
+        if (sessionError) setError(sessionError)
+      } catch (nextError) {
+        if (!active || requestId !== requestIdRef.current) return
+        setError(errorMessage(nextError))
+        setSession(null)
+        setData(initialData)
+      } finally {
+        if (active && requestId === requestIdRef.current) setLoading(false)
+      }
     }
 
-    hydrateSession().catch((nextError: Error) => {
-      setError(nextError.message)
-      setLoading(false)
-    })
+    void hydrateSession()
 
     const { data: subscription } = supabase.auth.onAuthStateChange(
-      async (_event, nextSession) => {
+      async (event, nextSession) => {
+        if (event === "INITIAL_SESSION") {
+          setSession(nextSession)
+          return
+        }
+
+        const requestId = requestIdRef.current + 1
+        requestIdRef.current = requestId
         setSession(nextSession)
-        if (nextSession) {
-          try {
-            await reload()
-          } catch (nextError) {
-            setError((nextError as Error).message)
-          }
-        } else {
-          try {
-            const nextData = await loadPublicAppData()
-            setData(nextData)
-          } catch (nextError) {
-            setError((nextError as Error).message)
-            setData(initialData)
-          }
+        setError("")
+
+        try {
+          const nextData = await withTimeout(
+            loadDataForSession(nextSession),
+            timeoutMessage("dữ liệu")
+          )
+          if (!active || requestId !== requestIdRef.current) return
+          setData(nextData)
+        } catch (nextError) {
+          if (!active || requestId !== requestIdRef.current) return
+          setError(errorMessage(nextError))
+          setData(initialData)
         }
       }
     )
 
-    return () => subscription.subscription.unsubscribe()
-  }, [reload])
+    return () => {
+      active = false
+      subscription.subscription.unsubscribe()
+    }
+  }, [loadDataForSession])
 
+  const isAdmin = data.profile?.app_role === "admin"
   const context = useMemo<AppContext>(
     () => ({
       data,
       language,
-      isAdmin: data.profile?.app_role === "admin",
+      isAdmin,
       reload,
       setLanguage,
     }),
-    [data, language, reload]
+    [data, isAdmin, language, reload]
   )
-  const adminSession = Boolean(session && context.isAdmin)
+  const adminSession = Boolean(session && isAdmin)
 
   if (loading) {
     return (
