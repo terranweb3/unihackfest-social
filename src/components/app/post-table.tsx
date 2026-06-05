@@ -26,7 +26,7 @@ export function PostTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t(language, "title")}</TableHead>
-          <TableHead>Status</TableHead>
+          <TableHead>{t(language, "status")}</TableHead>
           <TableHead>{t(language, "schedule")}</TableHead>
           <TableHead>{t(language, "platforms")}</TableHead>
           <TableHead>{t(language, "visiblePartners")}</TableHead>

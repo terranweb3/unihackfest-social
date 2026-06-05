@@ -1,12 +1,14 @@
 import { useState } from "react"
 import { Check, Copy, Download } from "lucide-react"
-import { useParams } from "react-router-dom"
+import { useParams, useSearchParams } from "react-router-dom"
 
 import { useAppContext } from "@/app/app-context"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { platformCaption } from "@/lib/socials-api"
 import { splitPostAssets } from "@/lib/post-media"
 import { ScheduledPostCard } from "@/pages/calendar-page"
+import { t } from "@/lib/i18n"
 
 function postCaption(post: Parameters<typeof ScheduledPostCard>[0]["post"]) {
   const platformKey = post.platforms[0]?.platform_key ?? ""
@@ -28,6 +30,7 @@ function imageFileName(postTitle: string, index: number, url: string) {
 
 export function PublicPostPage() {
   const { postId } = useParams()
+  const [searchParams] = useSearchParams()
   const { data, language } = useAppContext()
   const [copied, setCopied] = useState(false)
   const [downloading, setDownloading] = useState(false)
@@ -36,7 +39,7 @@ export function PublicPostPage() {
   if (!post) {
     return (
       <section className="grid min-h-svh place-items-center px-4 text-center">
-        <p className="text-sm text-muted-foreground">Không tìm thấy bài viết.</p>
+        <p className="text-sm text-muted-foreground">{t(language, "postNotFound")}</p>
       </section>
     )
   }
@@ -44,6 +47,10 @@ export function PublicPostPage() {
   const currentPost = post
   const caption = postCaption(currentPost)
   const { images, videos } = splitPostAssets(currentPost.assets)
+  const partnerSlug = searchParams.get("partner")
+  const activeVisibility = partnerSlug
+    ? currentPost.visibility.find((entry) => entry.partner?.slug === partnerSlug)
+    : null
 
   async function copyContent() {
     await navigator.clipboard.writeText(caption)
@@ -78,7 +85,7 @@ export function PublicPostPage() {
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={copyContent}>
             {copied ? <Check /> : <Copy />}
-            {copied ? "Đã copy" : "Copy nội dung"}
+            {copied ? t(language, "copied") : t(language, "copyContent")}
           </Button>
           {images.length > 0 ? (
             <Button
@@ -88,18 +95,41 @@ export function PublicPostPage() {
               onClick={() => downloadImage(0)}
             >
               <Download />
-              {images.length > 1 ? "Tải ảnh đầu" : "Tải ảnh"}
+              {images.length > 1
+                ? t(language, "downloadFirstImage")
+                : t(language, "downloadImage")}
             </Button>
           ) : null}
           {videos[0] ? (
             <Button asChild type="button" variant="outline">
               <a href={videos[0].asset_url} rel="noreferrer" target="_blank">
-                Mở video
+                {t(language, "openVideo")}
               </a>
             </Button>
           ) : null}
         </div>
+        {activeVisibility ? (
+          <div className="flex flex-wrap items-center gap-1 rounded-md border bg-background px-2.5 py-2 text-sm">
+            <span className="font-medium">{activeVisibility.partner?.name}</span>
+            <Badge variant="secondary">
+              {t(language, `review_${activeVisibility.review_status}`)}
+            </Badge>
+            {activeVisibility.cross_mkt_required ? (
+              <Badge variant={activeVisibility.cross_mkt_done_at ? "default" : "outline"}>
+                {activeVisibility.cross_mkt_done_at
+                  ? t(language, "crossMktPinged")
+                  : t(language, "crossMktRequired")}
+              </Badge>
+            ) : null}
+            {activeVisibility.review_note ? (
+              <span className="basis-full text-muted-foreground">
+                {activeVisibility.review_note}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <ScheduledPostCard
+          activePartnerId={activeVisibility?.partner_id}
           compact
           downloadableImages
           language={language}

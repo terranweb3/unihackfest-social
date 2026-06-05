@@ -1,10 +1,9 @@
-import type { Language } from "@/lib/socials-types"
 import { t } from "@/lib/i18n"
+import type { Language } from "@/lib/socials-types"
 
-export const APP_NAME = "UniHackfest · Lịch đăng bài"
-
-export const APP_DESCRIPTION =
-  "Soạn bài viết mẫu, lên lịch đăng mạng xã hội và chia sẻ cho đối tác UniHackfest."
+export function appName(language: Language) {
+  return t(language, "appName")
+}
 
 export const APP_THEME_COLOR = "#7ec8f0"
 
@@ -19,6 +18,6 @@ export function resolveDocumentTitle(pathname: string, language: Language) {
   return t(language, "postSchedule")
 }
 
-export function formatDocumentTitle(pageTitle: string) {
-  return `${pageTitle} · ${APP_NAME}`
+export function formatDocumentTitle(pageTitle: string, language: Language) {
+  return `${pageTitle} · ${appName(language)}`
 }

@@ -78,7 +78,7 @@ export function parseVideoEmbed(url: string): ParsedVideo | null {
   const trimmed = url.trim()
   if (!trimmed) return null
 
-  let watchUrl = trimmed
+  let watchUrl: string
   try {
     watchUrl = new URL(trimmed).toString()
   } catch {

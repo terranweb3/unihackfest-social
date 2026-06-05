@@ -1,6 +1,8 @@
 export type Language = "vi" | "en"
 export type AppRole = "admin" | "partner"
 export type PostStatus = "draft" | "scheduled"
+export type PostKind = "original" | "reshare"
+export type ReviewStatus = "pending" | "approved" | "needs_changes"
 
 export type PlatformContent = Record<string, { caption: string }>
 
@@ -60,6 +62,13 @@ export type PostPartnerVisibility = {
   post_id?: string
   partner_id: string
   can_edit_draft: boolean
+  published_url: string | null
+  published_at: string | null
+  review_status: ReviewStatus
+  review_note: string | null
+  reviewed_at: string | null
+  cross_mkt_required: boolean
+  cross_mkt_done_at: string | null
   partner?: Partner
 }
 
@@ -70,6 +79,8 @@ export type SocialPost = {
   content_en: string
   internal_notes: string | null
   platform_content: PlatformContent
+  post_kind: PostKind
+  reshare_url: string | null
   status: PostStatus
   scheduled_at: string | null
   published_url: string | null
@@ -91,11 +102,23 @@ export type PostFormState = {
   platform_id: string
   platform_key: string
   platform_content: PlatformContent
+  post_kind: PostKind
+  reshare_url: string
   status: PostStatus
   scheduled_local: string
   published_url: string
   published_at: string
   partner_ids: string[]
+  partner_review: Record<
+    string,
+    {
+      review_status: ReviewStatus
+      review_note: string
+      reviewed_at: string
+      cross_mkt_required: boolean
+      cross_mkt_done_at: string
+    }
+  >
   assets: PostAsset[]
 }
 

@@ -63,9 +63,11 @@ export function PostPlatformBanner({
 function PublishedBadge({
   post,
   compact = false,
+  label,
 }: {
   post: Pick<SocialPost, "published_url">
   compact?: boolean
+  label?: string
 }) {
   if (!post.published_url) return null
 
@@ -75,7 +77,7 @@ function PublishedBadge({
       asChild
     >
       <a href={post.published_url} rel="noreferrer" target="_blank">
-        Đã đăng
+        {label ?? "Published"}
         {compact ? null : " ↗"}
       </a>
     </Badge>
@@ -83,6 +85,7 @@ function PublishedBadge({
 }
 
 export function ScheduledPostCard({
+  activePartnerId,
   language,
   post,
   compact = false,
@@ -92,6 +95,7 @@ export function ScheduledPostCard({
   showEdit = false,
   showFeedChrome = false,
 }: {
+  activePartnerId?: string
   language: Language
   post: SocialPost
   compact?: boolean
@@ -104,13 +108,47 @@ export function ScheduledPostCard({
   const platform = post.platforms[0]
   const caption = postCaption(post) || t(language, "emptyContent")
   const { images, videos, hasImages, hasVideos } = splitPostAssets(post.assets)
-  const partner = post.visibility[0]?.partner ?? null
+  const visibleReviewRows = activePartnerId
+    ? post.visibility.filter((entry) => entry.partner_id === activePartnerId)
+    : post.visibility
+  const hasNeedsChanges = visibleReviewRows.some(
+    (entry) => entry.review_status === "needs_changes"
+  )
+  const allApproved =
+    visibleReviewRows.length > 0 &&
+    visibleReviewRows.every((entry) => entry.review_status === "approved")
+  const hasPending = visibleReviewRows.some((entry) => entry.review_status === "pending")
+  const crossRequired = visibleReviewRows.filter((entry) => entry.cross_mkt_required)
+  const crossDone = crossRequired.filter((entry) => entry.cross_mkt_done_at)
 
   return (
     <div className={cn("space-y-2", compact && "space-y-1.5")}>
       {showMeta ? (
         <div className="flex flex-wrap items-center gap-1">
-          {post.published_url ? <PublishedBadge post={post} compact /> : null}
+          {hasNeedsChanges ? (
+            <Badge className="h-5 px-1.5 text-[10px]" variant="destructive">
+              {t(language, "reviewNeedsChanges")}
+            </Badge>
+          ) : allApproved ? (
+            <Badge className="h-5 bg-emerald-600 px-1.5 text-[10px] text-white hover:bg-emerald-600">
+              {t(language, "reviewApproved")}
+            </Badge>
+          ) : hasPending ? (
+            <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
+              {t(language, "reviewPending")}
+            </Badge>
+          ) : null}
+          {crossRequired.length > 0 ? (
+            <Badge className="h-5 px-1.5 text-[10px]" variant="outline">
+              {crossDone.length === crossRequired.length
+                ? t(language, "crossMktPinged")
+                : t(language, "crossMktRequired")}
+              {activePartnerId ? null : ` ${crossDone.length}/${crossRequired.length}`}
+            </Badge>
+          ) : null}
+          {post.published_url ? (
+            <PublishedBadge post={post} compact label={t(language, "published")} />
+          ) : null}
           <StatusBadge compact status={post.status} language={language} />
           {!hasImages && !hasVideos ? (
             <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
@@ -161,8 +199,9 @@ export function ScheduledPostCard({
           caption={caption}
           downloadableImages={downloadableImages}
           images={images}
+          language={language}
           videos={videos}
-          partner={partner}
+          partner={null}
           platformKey={platform?.platform_key}
           showChrome={showFeedChrome}
         />

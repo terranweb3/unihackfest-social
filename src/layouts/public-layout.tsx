@@ -48,7 +48,7 @@ export function PublicLayout({
       <section
         className={cn(
           "flex w-full min-w-0 flex-1 flex-col",
-          calendarRoute ? "min-h-0 overflow-hidden" : "page-shell"
+          calendarRoute ? "min-h-0 overflow-y-auto" : "page-shell"
         )}
       >
         {error ? (

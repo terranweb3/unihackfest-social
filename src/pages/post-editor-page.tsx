@@ -114,11 +114,15 @@ function PostEditorForm({
       setStep("platform")
       return
     }
+    if (form.partner_ids.length === 0) {
+      setMessage(t(language, "chooseMentionedPartner"))
+      return
+    }
 
     setMessage("")
     setSaving(true)
     try {
-      await savePost(form, true)
+      await savePost(form, true, language)
       await reload()
       navigate("/")
     } catch (nextError) {
@@ -567,7 +571,31 @@ function ContentStep({
   onCaptionChange: (caption: string) => void
   onFormChange: (form: PostFormState) => void
 }) {
-  const selectedPartner = partners.find((p) => form.partner_ids.includes(p.id)) ?? null
+  const selectedPartners = partners.filter((partner) =>
+    form.partner_ids.includes(partner.id)
+  )
+
+  function updatePartnerReview(
+    partnerId: string,
+    patch: Partial<PostFormState["partner_review"][string]>
+  ) {
+    const current = form.partner_review[partnerId] ?? {
+      review_status: "pending" as const,
+      review_note: "",
+      reviewed_at: "",
+      cross_mkt_required: false,
+      cross_mkt_done_at: "",
+    }
+    const next = { ...current, ...patch }
+
+    onFormChange({
+      ...form,
+      partner_review: {
+        ...form.partner_review,
+        [partnerId]: next,
+      },
+    })
+  }
 
   return (
     <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_min(100%,400px)]">
@@ -615,7 +643,7 @@ function ContentStep({
             <CardTitle>{t(language, "schedule")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 pt-3 md:grid-cols-2">
-            <Field label="Status">
+            <Field label={t(language, "status")}>
               <Select
                 value={form.status}
                 onValueChange={(value) =>
@@ -651,7 +679,7 @@ function ContentStep({
                 }
               />
             </div>
-            <Field label="Link bài đã đăng">
+            <Field label={t(language, "publishedUrl")}>
               <Input
                 type="url"
                 placeholder="https://..."
@@ -673,20 +701,30 @@ function ContentStep({
             </Field>
             <div className="self-end rounded-md border bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground md:col-span-2">
               {form.published_url
-                ? "Bài này sẽ hiện tag Đã đăng trên lịch."
-                : "Có thể đánh dấu đã đăng dù lịch chưa tới."}
+                ? t(language, "coreliaPublishedUrlDoneHint")
+                : t(language, "coreliaPublishedUrlEmptyHint")}
             </div>
           </CardContent>
         </Card>
 
         <CheckListCard
-          title={t(language, "visiblePartners")}
+          title={t(language, "mentionedPartners")}
           items={partners}
           selected={form.partner_ids}
           disabled={false}
           getLabel={(partner) => partner.name}
-          onChange={(partnerIds) => onFormChange({ ...form, partner_ids: partnerIds })}
+          onChange={(partnerIds) =>
+            onFormChange({ ...form, partner_ids: partnerIds })
+          }
         />
+        {selectedPartners.length > 0 ? (
+          <PartnerReviewCard
+            form={form}
+            language={language}
+            partners={selectedPartners}
+            onUpdate={updatePartnerReview}
+          />
+        ) : null}
       </div>
 
       <div className="xl:sticky xl:top-4 xl:self-start">
@@ -696,10 +734,130 @@ function ContentStep({
           images={images}
           videos={videos}
           language={language}
-          partner={selectedPartner}
+          partner={null}
         />
       </div>
     </div>
+  )
+}
+
+function PartnerReviewCard({
+  form,
+  language,
+  partners,
+  onUpdate,
+}: {
+  form: PostFormState
+  language: ReturnType<typeof useAppContext>["language"]
+  partners: Partner[]
+  onUpdate: (
+    partnerId: string,
+    patch: Partial<PostFormState["partner_review"][string]>
+  ) => void
+}) {
+  return (
+    <Card size="sm">
+      <CardHeader className="pb-0">
+        <CardTitle>{t(language, "brandingReviewAndCrossMkt")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 pt-3">
+        {partners.map((partner) => (
+          <div
+            key={partner.id}
+            className="grid gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,180px)_1fr]"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {partner.logo_url ? (
+                <img
+                  alt={partner.name}
+                  className="size-9 shrink-0 rounded-full object-contain ring-1 ring-border"
+                  src={partner.logo_url}
+                />
+              ) : (
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold">
+                  {partner.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate font-medium">{partner.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t(language, "needsBrandingReview")}
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field label={t(language, "reviewStatus")}>
+                  <Select
+                    value={form.partner_review[partner.id]?.review_status ?? "pending"}
+                    onValueChange={(value) =>
+                      onUpdate(partner.id, {
+                        review_status: value as PostFormState["partner_review"][string]["review_status"],
+                        reviewed_at:
+                          value === "pending"
+                            ? ""
+                            : form.partner_review[partner.id]?.reviewed_at ||
+                              new Date().toISOString(),
+                      })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending">{t(language, "reviewPending")}</SelectItem>
+                      <SelectItem value="approved">{t(language, "reviewApproved")}</SelectItem>
+                      <SelectItem value="needs_changes">{t(language, "reviewNeedsChanges")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <div className="grid gap-2 rounded-md border bg-muted/20 p-2 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input
+                      checked={Boolean(form.partner_review[partner.id]?.cross_mkt_required)}
+                      type="checkbox"
+                      onChange={(event) =>
+                        onUpdate(partner.id, {
+                          cross_mkt_required: event.target.checked,
+                          cross_mkt_done_at: event.target.checked
+                            ? form.partner_review[partner.id]?.cross_mkt_done_at ?? ""
+                            : "",
+                        })
+                      }
+                    />
+                    {t(language, "crossMktRequired")}
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      checked={Boolean(form.partner_review[partner.id]?.cross_mkt_done_at)}
+                      disabled={!form.partner_review[partner.id]?.cross_mkt_required}
+                      type="checkbox"
+                      onChange={(event) =>
+                        onUpdate(partner.id, {
+                          cross_mkt_done_at: event.target.checked
+                            ? new Date().toISOString()
+                            : "",
+                        })
+                      }
+                    />
+                    {t(language, "crossMktPinged")}
+                  </label>
+                </div>
+              </div>
+              <Field label={t(language, "reviewNote")}>
+                <Textarea
+                  rows={2}
+                  value={form.partner_review[partner.id]?.review_note ?? ""}
+                  onChange={(event) =>
+                    onUpdate(partner.id, { review_note: event.target.value })
+                  }
+                />
+              </Field>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -722,11 +880,12 @@ function PlatformPreview({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-medium text-muted-foreground">Preview</p>
+      <p className="text-xs font-medium text-muted-foreground">{t(language, "preview")}</p>
       <SocialFeedCanvas>
         <PlatformFeedPost
           caption={previewCaption}
           images={images}
+          language={language}
           videos={videos}
           partner={partner}
           platformKey={platformKey}
@@ -736,4 +895,3 @@ function PlatformPreview({
     </div>
   )
 }
-

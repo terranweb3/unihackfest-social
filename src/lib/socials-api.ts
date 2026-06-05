@@ -1,9 +1,11 @@
 import { supabase } from "@/lib/supabase"
 import { isVideoUrl } from "@/lib/post-media"
+import { t } from "@/lib/i18n"
 import type {
   AppData,
   AdminCreateUserInput,
   AppRole,
+  Language,
   Partner,
   PartnerMembership,
   PartnerRoleLabel,
@@ -23,6 +25,13 @@ type RawPost = Omit<
   post_partner_visibility?: Array<{
     partner_id: string
     can_edit_draft: boolean
+    published_url: string | null
+    published_at: string | null
+    review_status: SocialPost["visibility"][number]["review_status"]
+    review_note: string | null
+    reviewed_at: string | null
+    cross_mkt_required: boolean
+    cross_mkt_done_at: string | null
     partners: Partner | null
   }>
   post_assets?: PostAsset[]
@@ -35,6 +44,8 @@ type PublicRawPost = Pick<
   | "content_vi"
   | "content_en"
   | "platform_content"
+  | "post_kind"
+  | "reshare_url"
   | "status"
   | "scheduled_at"
   | "published_url"
@@ -47,6 +58,13 @@ type PublicRawPost = Pick<
   post_partner_visibility?: Array<{
     partner_id: string
     can_edit_draft: boolean
+    published_url: string | null
+    published_at: string | null
+    review_status: SocialPost["visibility"][number]["review_status"]
+    review_note: string | null
+    reviewed_at: string | null
+    cross_mkt_required: boolean
+    cross_mkt_done_at: string | null
     partners: Pick<Partner, "id" | "name" | "slug" | "logo_url"> | null
   }>
   post_assets?: PostAsset[]
@@ -147,11 +165,14 @@ export function emptyPostForm(): PostFormState {
     platform_id: "",
     platform_key: "",
     platform_content: {},
+    post_kind: "original",
+    reshare_url: "",
     status: "draft",
     scheduled_local: "",
     published_url: "",
     published_at: "",
     partner_ids: [],
+    partner_review: {},
     assets: [
       { asset_url: "", asset_type: "image", description: "", note: "", sort_order: 0 },
     ],
@@ -162,6 +183,7 @@ export function postToForm(post: SocialPost): PostFormState {
   const platform = post.platforms[0]
   const platformContent = normalizePlatformContent(post.platform_content)
   const fallbackCaption = post.content_vi || post.content_en
+  const partnerIds = post.visibility.map((entry) => entry.partner_id)
 
   if (platform && fallbackCaption && !platformContent[platform.platform_key]?.caption) {
     platformContent[platform.platform_key] = { caption: fallbackCaption }
@@ -174,11 +196,25 @@ export function postToForm(post: SocialPost): PostFormState {
     platform_id: platform?.id ?? "",
     platform_key: platform?.platform_key ?? "",
     platform_content: platformContent,
+    post_kind: "original",
+    reshare_url: "",
     status: post.status,
     scheduled_local: toLocalScheduleValue(post.scheduled_at),
     published_url: post.published_url ?? "",
     published_at: post.published_at ?? "",
-    partner_ids: post.visibility.map((entry) => entry.partner_id),
+    partner_ids: partnerIds,
+    partner_review: Object.fromEntries(
+      post.visibility.map((entry) => [
+        entry.partner_id,
+        {
+          review_status: entry.review_status ?? "pending",
+          review_note: entry.review_note ?? "",
+          reviewed_at: entry.reviewed_at ?? "",
+          cross_mkt_required: Boolean(entry.cross_mkt_required),
+          cross_mkt_done_at: entry.cross_mkt_done_at ?? "",
+        },
+      ])
+    ),
     assets:
       post.assets.length > 0
         ? post.assets.map((asset, index) => ({
@@ -206,6 +242,8 @@ function normalizePost(post: RawPost | PublicRawPost): SocialPost {
     internal_notes: "internal_notes" in post ? post.internal_notes : null,
     created_by: "created_by" in post ? post.created_by : null,
     updated_by: "updated_by" in post ? post.updated_by : null,
+    post_kind: post.post_kind ?? "original",
+    reshare_url: post.reshare_url ?? null,
     platforms:
       post.post_platforms
         ?.map((entry) => entry.platforms)
@@ -214,6 +252,13 @@ function normalizePost(post: RawPost | PublicRawPost): SocialPost {
       post.post_partner_visibility?.map((entry) => ({
         partner_id: entry.partner_id,
         can_edit_draft: entry.can_edit_draft,
+        published_url: entry.published_url ?? null,
+        published_at: entry.published_at ?? null,
+        review_status: entry.review_status ?? "pending",
+        review_note: entry.review_note ?? null,
+        reviewed_at: entry.reviewed_at ?? null,
+        cross_mkt_required: Boolean(entry.cross_mkt_required),
+        cross_mkt_done_at: entry.cross_mkt_done_at ?? null,
         partner: entry.partners
           ? {
               id: entry.partners.id,
@@ -246,7 +291,7 @@ export async function loadPublicAppData(): Promise<AppData> {
     db
       .from("posts")
       .select(
-        "id, title, content_vi, content_en, platform_content, status, scheduled_at, published_url, published_at, timezone, created_at, updated_at, post_platforms(platforms(id, platform_key, name, is_preset, is_active)), post_partner_visibility(partner_id, can_edit_draft, partners(id, name, slug, logo_url)), post_assets(id, post_id, asset_url, description, note, sort_order, created_at, updated_at)"
+        "id, title, content_vi, content_en, platform_content, post_kind, reshare_url, status, scheduled_at, published_url, published_at, timezone, created_at, updated_at, post_platforms(platforms(id, platform_key, name, is_preset, is_active)), post_partner_visibility(partner_id, can_edit_draft, published_url, published_at, review_status, review_note, reviewed_at, cross_mkt_required, cross_mkt_done_at, partners(id, name, slug, logo_url)), post_assets(id, post_id, asset_url, description, note, sort_order, created_at, updated_at)"
       )
       .order("scheduled_at", { ascending: true, nullsFirst: false })
       .order("updated_at", { ascending: false }),
@@ -309,7 +354,7 @@ export async function loadAppData(): Promise<AppData> {
     db
       .from("posts")
       .select(
-        "*, post_platforms(platforms(*)), post_partner_visibility(partner_id, can_edit_draft, partners(*)), post_assets(*)"
+        "*, post_platforms(platforms(*)), post_partner_visibility(partner_id, can_edit_draft, published_url, published_at, review_status, review_note, reviewed_at, cross_mkt_required, cross_mkt_done_at, partners(*)), post_assets(*)"
       )
       .order("scheduled_at", { ascending: true, nullsFirst: false })
       .order("updated_at", { ascending: false }),
@@ -339,22 +384,33 @@ export async function loadAppData(): Promise<AppData> {
   }
 }
 
-export async function savePost(form: PostFormState, isAdmin: boolean) {
+export async function savePost(
+  form: PostFormState,
+  isAdmin: boolean,
+  language: Language = "vi"
+) {
   const db = client()
   const {
     data: { user },
   } = await db.auth.getUser()
   const scheduledAt = toUtcFromLocal(form.scheduled_local)
+  const partnerIds = form.partner_ids
   const publishedUrl = form.published_url.trim()
   const caption = platformCaption(form.platform_content, form.platform_key)
   const title = form.title.trim() || caption.slice(0, 72) || "Untitled post"
   const status = form.status === "scheduled" && scheduledAt ? "scheduled" : "draft"
+
+  if (partnerIds.length === 0) {
+    throw new Error(t(language, "chooseMentionedPartner"))
+  }
 
   const postPayload = {
     title,
     content_vi: caption,
     content_en: "",
     platform_content: form.platform_content,
+    post_kind: "original",
+    reshare_url: null,
     internal_notes: form.internal_notes || null,
     status,
     scheduled_at: scheduledAt,
@@ -379,7 +435,7 @@ export async function savePost(form: PostFormState, isAdmin: boolean) {
     if (error) throw error
 
     if (isAdmin) {
-      await replacePostRelations(form.id, form)
+      await replacePostRelations(form.id, { ...form, partner_ids: partnerIds })
     } else {
       await updatePartnerEditableAssets(form.id, form.assets)
     }
@@ -394,7 +450,7 @@ export async function savePost(form: PostFormState, isAdmin: boolean) {
     .single()
   if (error) throw error
 
-  await replacePostRelations(data.id as string, form)
+  await replacePostRelations(data.id as string, { ...form, partner_ids: partnerIds })
   return data.id as string
 }
 
@@ -461,11 +517,30 @@ async function replacePostRelations(postId: string, form: PostFormState) {
   const platformRows = form.platform_id
     ? [{ post_id: postId, platform_id: form.platform_id }]
     : []
-  const visibilityRows = form.partner_ids.map((partnerId) => ({
-    post_id: postId,
-    partner_id: partnerId,
-    can_edit_draft: true,
-  }))
+  const visibilityRows = form.partner_ids.map((partnerId) => {
+    const review = form.partner_review[partnerId]
+    const reviewStatus = review?.review_status ?? "pending"
+    const reviewedAt =
+      reviewStatus === "pending"
+        ? null
+        : review?.reviewed_at || new Date().toISOString()
+    const crossMktRequired = Boolean(review?.cross_mkt_required)
+
+    return {
+      post_id: postId,
+      partner_id: partnerId,
+      can_edit_draft: true,
+      published_url: null,
+      published_at: null,
+      review_status: reviewStatus,
+      review_note: review?.review_note.trim() || null,
+      reviewed_at: reviewedAt,
+      cross_mkt_required: crossMktRequired,
+      cross_mkt_done_at: crossMktRequired
+        ? review?.cross_mkt_done_at || null
+        : null,
+    }
+  })
   const assetRows = form.assets
     .filter((asset) => asset.asset_url.trim())
     .map((asset, index) => ({

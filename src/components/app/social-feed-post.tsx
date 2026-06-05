@@ -10,7 +10,8 @@ import {
 } from "lucide-react"
 
 import { parseVideoEmbed } from "@/lib/post-media"
-import type { Partner, PostAsset } from "@/lib/socials-types"
+import { t } from "@/lib/i18n"
+import type { Language, Partner, PostAsset } from "@/lib/socials-types"
 import { cn } from "@/lib/utils"
 
 export function PartnerAvatar({
@@ -22,7 +23,7 @@ export function PartnerAvatar({
   size?: "sm" | "md"
   shape?: "circle" | "rounded"
 }) {
-  const displayName = partner?.name ?? "UniHackfest"
+  const displayName = partner?.name ?? "Corelia"
   const fallback = displayName.slice(0, 1).toUpperCase()
   const className = size === "sm" ? "size-8 text-[10px]" : "size-10 text-xs"
   const radiusClass = shape === "circle" ? "rounded-full" : "rounded-md"
@@ -124,10 +125,12 @@ export function SocialFeedVideoBlock({
 export function SocialFeedImageGrid({
   downloadable = false,
   images,
+  language = "vi",
   maxHeight = "max-h-[420px]",
 }: {
   downloadable?: boolean
   images: PostAsset[]
+  language?: Language
   maxHeight?: string
 }) {
   const visible = images.filter((asset) => asset.asset_url.trim()).slice(0, 4)
@@ -148,7 +151,7 @@ export function SocialFeedImageGrid({
 
     return downloadable ? (
       <a
-        aria-label="Tải ảnh bài viết"
+        aria-label={t(language, "downloadPostImage")}
         className="block"
         download
         href={visible[0].asset_url}
@@ -167,7 +170,7 @@ export function SocialFeedImageGrid({
       {visible.map((asset, index) => (
         <a
           key={asset.id ?? asset.asset_url}
-          aria-label={`Tải ảnh bài viết ${index + 1}`}
+          aria-label={`${t(language, "downloadPostImage")} ${index + 1}`}
           className={cn("relative block", downloadable && "cursor-pointer")}
           download
           href={asset.asset_url}
@@ -193,6 +196,7 @@ type FeedPostProps = {
   caption: string
   downloadableImages?: boolean
   images: PostAsset[]
+  language?: Language
   videos?: PostAsset[]
   partner: Partner | null
   showChrome?: boolean
@@ -201,11 +205,13 @@ type FeedPostProps = {
 function SocialFeedMedia({
   downloadableImages = false,
   images,
+  language = "vi",
   maxHeight,
   videos = [],
 }: {
   downloadableImages?: boolean
   images: PostAsset[]
+  language?: Language
   maxHeight?: string
   videos?: PostAsset[]
 }) {
@@ -215,6 +221,7 @@ function SocialFeedMedia({
       <SocialFeedImageGrid
         downloadable={downloadableImages}
         images={images}
+        language={language}
         maxHeight={maxHeight}
       />
     </>
@@ -225,11 +232,12 @@ export function FacebookFeedPost({
   caption,
   downloadableImages = false,
   images,
+  language = "vi",
   videos = [],
   partner,
   showChrome = true,
 }: FeedPostProps) {
-  const displayName = partner?.name ?? "UniHackfest"
+  const displayName = partner?.name ?? "Corelia"
 
   return (
     <article className="overflow-hidden rounded-lg bg-white text-[#050505] shadow-sm ring-1 ring-black/[0.08]">
@@ -237,7 +245,9 @@ export function FacebookFeedPost({
         <PartnerAvatar partner={partner} shape="circle" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold leading-5">{displayName}</p>
-          <p className="text-[13px] leading-4 text-[#65676b]">Vừa xong · Công khai</p>
+          <p className="text-[13px] leading-4 text-[#65676b]">
+            {t(language, "justNow")} · {t(language, "publicAudience")}
+          </p>
         </div>
         <button
           className="grid size-8 shrink-0 place-items-center rounded-full text-[#65676b] hover:bg-[#f0f2f5]"
@@ -253,6 +263,7 @@ export function FacebookFeedPost({
       <SocialFeedMedia
         downloadableImages={downloadableImages}
         images={images}
+        language={language}
         videos={videos}
       />
 
@@ -265,13 +276,13 @@ export function FacebookFeedPost({
               </span>
               128
             </span>
-            <span>12 bình luận</span>
+            <span>{t(language, "commentsCount")}</span>
           </div>
           <div className="grid grid-cols-3 text-[13px] font-semibold text-[#65676b]">
             {[
-              { icon: ThumbsUp, label: "Thích" },
-              { icon: MessageCircle, label: "Bình luận" },
-              { icon: Share2, label: "Chia sẻ" },
+              { icon: ThumbsUp, label: t(language, "like") },
+              { icon: MessageCircle, label: t(language, "comment") },
+              { icon: Share2, label: t(language, "share") },
             ].map(({ icon: Icon, label }) => (
               <button
                 key={label}
@@ -293,11 +304,12 @@ export function LinkedInFeedPost({
   caption,
   downloadableImages = false,
   images,
+  language = "vi",
   videos = [],
   partner,
   showChrome = true,
 }: FeedPostProps) {
-  const displayName = partner?.name ?? "UniHackfest"
+  const displayName = partner?.name ?? "Corelia"
   const fallback = displayName.slice(0, 2).toUpperCase()
 
   return (
@@ -316,7 +328,9 @@ export function LinkedInFeedPost({
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold leading-5">{displayName}</p>
-          <p className="text-xs leading-4 text-[#666]">UniHackfest · Vừa xong</p>
+          <p className="text-xs leading-4 text-[#666]">
+            Corelia · {t(language, "justNow")}
+          </p>
         </div>
         <MoreHorizontal className="size-4 shrink-0 text-[#666]" />
       </header>
@@ -324,6 +338,7 @@ export function LinkedInFeedPost({
       <SocialFeedMedia
         downloadableImages={downloadableImages}
         images={images}
+        language={language}
         maxHeight="max-h-[360px]"
         videos={videos}
       />
@@ -344,11 +359,12 @@ export function XFeedPost({
   caption,
   downloadableImages = false,
   images,
+  language = "vi",
   videos = [],
   partner,
   showChrome = false,
 }: FeedPostProps) {
-  const displayName = partner?.name ?? "UniHackfest"
+  const displayName = partner?.name ?? "Corelia"
 
   return (
     <article className="rounded-xl bg-white px-3 py-2.5 text-[#0f1419] shadow-sm ring-1 ring-black/[0.08]">
@@ -357,7 +373,10 @@ export function XFeedPost({
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-5">
             <span className="font-bold">{displayName}</span>
-            <span className="font-normal text-[#536471]"> · bây giờ</span>
+            <span className="font-normal text-[#536471]">
+              {" "}
+              · {t(language, "now")}
+            </span>
           </p>
           <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-5">{caption}</p>
           {images.length > 0 || videos.length > 0 ? (
@@ -365,6 +384,7 @@ export function XFeedPost({
               <SocialFeedMedia
                 downloadableImages={downloadableImages}
                 images={images}
+                language={language}
                 videos={videos}
               />
             </div>
@@ -388,6 +408,7 @@ export function PlatformFeedPost({
   caption,
   downloadableImages = false,
   images,
+  language = "vi",
   videos = [],
   partner,
   showChrome = false,
@@ -398,6 +419,7 @@ export function PlatformFeedPost({
         caption={caption}
         downloadableImages={downloadableImages}
         images={images}
+        language={language}
         videos={videos}
         partner={partner}
         showChrome={showChrome}
@@ -411,6 +433,7 @@ export function PlatformFeedPost({
         caption={caption}
         downloadableImages={downloadableImages}
         images={images}
+        language={language}
         videos={videos}
         partner={partner}
         showChrome={showChrome}
@@ -423,6 +446,7 @@ export function PlatformFeedPost({
       caption={caption}
       downloadableImages={downloadableImages}
       images={images}
+      language={language}
       videos={videos}
       partner={partner}
       showChrome={showChrome}

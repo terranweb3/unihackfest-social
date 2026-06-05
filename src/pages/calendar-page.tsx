@@ -70,6 +70,73 @@ function postDateKey(post: SocialPost) {
   return post.scheduled_at ? dateKey(new Date(post.scheduled_at)) : null
 }
 
+function reviewEntries(post: SocialPost, activePartnerId?: string) {
+  return activePartnerId
+    ? post.visibility.filter((entry) => entry.partner_id === activePartnerId)
+    : post.visibility
+}
+
+function needsCrossMktPing(post: SocialPost, activePartnerId?: string) {
+  if (!post.scheduled_at || new Date(post.scheduled_at).getTime() > Date.now()) {
+    return false
+  }
+
+  return reviewEntries(post, activePartnerId).some(
+    (entry) => entry.cross_mkt_required && !entry.cross_mkt_done_at
+  )
+}
+
+function ReviewBadges({
+  activePartnerId,
+  language,
+  post,
+}: {
+  activePartnerId?: string
+  language: "vi" | "en"
+  post: SocialPost
+}) {
+  const entries = reviewEntries(post, activePartnerId)
+  const needsChanges = entries.some((entry) => entry.review_status === "needs_changes")
+  const approved =
+    entries.length > 0 && entries.every((entry) => entry.review_status === "approved")
+  const pending = entries.some((entry) => entry.review_status === "pending")
+  const crossRequired = entries.filter((entry) => entry.cross_mkt_required)
+  const crossDone = crossRequired.filter((entry) => entry.cross_mkt_done_at)
+
+  return (
+    <>
+      {needsChanges ? (
+        <Badge className="h-5 px-1.5 text-[10px]" variant="destructive">
+          {t(language, "reviewNeedsChanges")}
+        </Badge>
+      ) : approved ? (
+        <Badge className="h-5 bg-emerald-600 px-1.5 text-[10px] text-white hover:bg-emerald-600">
+          {t(language, "reviewApproved")}
+        </Badge>
+      ) : pending ? (
+        <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
+          {t(language, "reviewPending")}
+        </Badge>
+      ) : null}
+      {crossRequired.length > 0 ? (
+        <Badge
+          className={
+            crossDone.length === crossRequired.length
+              ? "h-5 bg-emerald-600 px-1.5 text-[10px] text-white hover:bg-emerald-600"
+              : "h-5 px-1.5 text-[10px]"
+          }
+          variant={crossDone.length === crossRequired.length ? "default" : "outline"}
+        >
+          {crossDone.length === crossRequired.length
+            ? t(language, "crossMktPinged")
+            : t(language, "crossMktRequired")}
+          {activePartnerId ? null : ` ${crossDone.length}/${crossRequired.length}`}
+        </Badge>
+      ) : null}
+    </>
+  )
+}
+
 function monthLabel(date: Date, language: "vi" | "en") {
   return new Intl.DateTimeFormat(language === "vi" ? "vi-VN" : "en-US", {
     month: "long",
@@ -129,18 +196,20 @@ export function CalendarPage() {
       <div className="calendar-chrome flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b py-2">
         <div className="min-w-0">
           <h2 className="text-base font-semibold tracking-tight sm:text-lg">
-            {routePartner ? `Lịch đăng bài ${routePartner.name}` : t(language, "postSchedule")}
+            {routePartner
+              ? `${t(language, "calendar")} ${routePartner.name}`
+              : t(language, "postSchedule")}
           </h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
             {routePartner
-              ? "Các bài viết mẫu dành riêng cho đối tác này."
+              ? t(language, "partnerSpecificPostsHint")
               : t(language, "postScheduleHint")}
           </p>
         </div>
         {isAdmin ? (
           <div className="flex shrink-0 flex-wrap gap-1.5">
             <Button asChild size="sm" variant="outline">
-              <Link to="/admin/partners">Đối tác</Link>
+              <Link to="/admin/partners">{t(language, "partners")}</Link>
             </Button>
             <Button asChild size="sm">
               <Link to="/admin/posts/new">{t(language, "createSamplePost")}</Link>
@@ -266,7 +335,8 @@ function ScheduleCalendar({
       >
         <div className="calendar-chrome flex flex-wrap items-center justify-between gap-2 border-b py-2">
           <p className="text-xs text-muted-foreground">
-            {periodPostCount} bài trong {viewMode === "month" ? "tháng" : "tuần"} ·{" "}
+            {periodPostCount} {t(language, "postsInPeriod")}{" "}
+            {viewMode === "month" ? t(language, "monthUnit") : t(language, "weekUnit")} ·{" "}
             {draftPosts.length} {t(language, "draft").toLowerCase()} ·{" "}
             {unscheduledPosts.length} {t(language, "unscheduledSection").toLowerCase()}
           </p>
@@ -293,10 +363,10 @@ function ScheduleCalendar({
             </div>
             <Select value={partnerFilter} onValueChange={changePartnerFilter}>
               <SelectTrigger className="h-8 w-full sm:w-48">
-                <SelectValue placeholder="Lọc đối tác" />
+                <SelectValue placeholder={t(language, "partnerFilter")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tất cả đối tác</SelectItem>
+                <SelectItem value="all">{t(language, "allPartners")}</SelectItem>
                 {partners.map((partner) => (
                   <SelectItem key={partner.id} value={partner.id}>
                     <span className="inline-flex items-center gap-2">
@@ -359,7 +429,7 @@ function ScheduleCalendar({
               )}
             >
               {calendarDays.map((day) => (
-                <CalendarDayCell
+                  <CalendarDayCell
                   key={dateKey(day)}
                   day={day}
                   dayPosts={postsByDay.get(dateKey(day)) ?? []}
@@ -368,6 +438,7 @@ function ScheduleCalendar({
                   }
                   isToday={dateKey(day) === dateKey(new Date())}
                   language={language}
+                  activePartnerId={routePartner?.id}
                   viewMode={viewMode}
                   onSelectPost={setSelectedPost}
                 />
@@ -389,6 +460,7 @@ function ScheduleCalendar({
                   <CalendarPostButton
                     key={post.id}
                     language={language}
+                    activePartnerId={routePartner?.id}
                     post={post}
                     onSelect={() => setSelectedPost(post)}
                   />
@@ -407,6 +479,7 @@ function ScheduleCalendar({
                   <CalendarPostButton
                     key={post.id}
                     language={language}
+                    activePartnerId={routePartner?.id}
                     post={post}
                     onSelect={() => setSelectedPost(post)}
                   />
@@ -421,6 +494,7 @@ function ScheduleCalendar({
       <PostPreviewDialog
         language={language}
         isAdmin={isAdmin}
+        activePartnerId={routePartner?.id}
         post={selectedPost}
         onDeleted={async () => {
           setSelectedPost(null)
@@ -435,6 +509,7 @@ function ScheduleCalendar({
 }
 
 function CalendarDayCell({
+  activePartnerId,
   day,
   dayPosts,
   isOutsidePeriod,
@@ -443,6 +518,7 @@ function CalendarDayCell({
   viewMode,
   onSelectPost,
 }: {
+  activePartnerId?: string
   day: Date
   dayPosts: SocialPost[]
   isOutsidePeriod: boolean
@@ -476,9 +552,9 @@ function CalendarDayCell({
           </Badge>
         ) : null}
       </div>
-      <div
-        className={cn(
-          "min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5",
+        <div
+          className={cn(
+          "min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-auto pr-0.5",
           isWeekView ? "max-h-64 md:max-h-none" : "max-h-48 md:max-h-none"
         )}
       >
@@ -487,6 +563,7 @@ function CalendarDayCell({
             key={post.id}
             compact
             language={language}
+            activePartnerId={activePartnerId}
             post={post}
             onSelect={() => onSelectPost(post)}
           />
@@ -497,11 +574,13 @@ function CalendarDayCell({
 }
 
 function CalendarPostButton({
+  activePartnerId,
   language,
   post,
   compact = false,
   onSelect,
 }: {
+  activePartnerId?: string
   language: "vi" | "en"
   post: SocialPost
   compact?: boolean
@@ -514,11 +593,15 @@ function CalendarPostButton({
     .join(", ")
   const { hasImages, hasVideos } = splitPostAssets(post.assets)
   const notePreview = post.internal_notes?.trim()
+  const crossMktDue = needsCrossMktPing(post, activePartnerId)
 
   if (compact) {
     return (
       <button
-        className="group w-full rounded-md border bg-card px-2 py-1.5 text-left shadow-sm transition hover:border-primary/50 hover:bg-muted/50"
+        className={cn(
+          "group w-full rounded-md border bg-card px-2 py-1.5 text-left shadow-sm transition hover:border-primary/50 hover:bg-muted/50",
+          crossMktDue && "border-amber-400 bg-amber-50/70 dark:bg-amber-950/20"
+        )}
         type="button"
         onClick={onSelect}
       >
@@ -537,7 +620,10 @@ function CalendarPostButton({
         ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <StatusBadge compact status={post.status} language={language} />
-          {post.published_url ? <PublishedBadge post={post} compact /> : null}
+          <ReviewBadges activePartnerId={activePartnerId} language={language} post={post} />
+          {post.published_url ? (
+            <PublishedBadge post={post} compact label={t(language, "published")} />
+          ) : null}
           {!hasImages && !hasVideos ? (
             <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
               {t(language, "noMediaYet")}
@@ -560,7 +646,10 @@ function CalendarPostButton({
 
   return (
     <button
-      className="group w-full rounded-md border bg-card p-2 text-left shadow-sm transition hover:border-primary/50 hover:bg-muted/50"
+      className={cn(
+        "group w-full rounded-md border bg-card p-2 text-left shadow-sm transition hover:border-primary/50 hover:bg-muted/50",
+        crossMktDue && "border-amber-400 bg-amber-50/70 dark:bg-amber-950/20"
+      )}
       type="button"
       onClick={onSelect}
     >
@@ -579,7 +668,10 @@ function CalendarPostButton({
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        {post.published_url ? <PublishedBadge post={post} compact /> : null}
+        <ReviewBadges activePartnerId={activePartnerId} language={language} post={post} />
+        {post.published_url ? (
+          <PublishedBadge post={post} compact label={t(language, "published")} />
+        ) : null}
         <StatusBadge compact status={post.status} language={language} />
         {!hasImages && !hasVideos ? (
           <Badge className="h-5 px-1.5 text-[10px]" variant="secondary">
@@ -604,9 +696,11 @@ function CalendarPostButton({
 function PublishedBadge({
   post,
   compact = false,
+  label,
 }: {
   post: Pick<SocialPost, "published_url">
   compact?: boolean
+  label?: string
 }) {
   if (!post.published_url) return null
 
@@ -621,7 +715,7 @@ function PublishedBadge({
         target="_blank"
         onClick={(event) => event.stopPropagation()}
       >
-        Đã đăng
+        {label ?? "Published"}
         {compact ? null : " ↗"}
       </a>
     </Badge>
@@ -660,12 +754,14 @@ function PartnerLogo({
 }
 
 function PostPreviewDialog({
+  activePartnerId,
   isAdmin,
   language,
   post,
   onDeleted,
   onOpenChange,
 }: {
+  activePartnerId?: string
   isAdmin: boolean
   language: "vi" | "en"
   post: SocialPost | null
@@ -693,6 +789,12 @@ function PostPreviewDialog({
   if (!post) {
     return <Dialog open={false} onOpenChange={onOpenChange} />
   }
+  const activePartnerSlug = activePartnerId
+    ? post.visibility.find((entry) => entry.partner_id === activePartnerId)?.partner?.slug
+    : null
+  const publicPostHref = activePartnerSlug
+    ? `/posts/${post.id}?partner=${activePartnerSlug}`
+    : `/posts/${post.id}`
 
   return (
     <Dialog open={Boolean(post)} onOpenChange={onOpenChange}>
@@ -707,7 +809,44 @@ function PostPreviewDialog({
         </DialogHeader>
         <div className="min-h-0 space-y-2 overflow-y-auto p-3">
           <PostInternalNotes compact language={language} notes={post.internal_notes} />
-          <ScheduledPostCard language={language} post={post} compact />
+          <ScheduledPostCard
+            activePartnerId={activePartnerId}
+            language={language}
+            post={post}
+            compact
+          />
+          {post.visibility.length > 0 ? (
+            <div className="rounded-md border bg-muted/30 p-2 text-xs">
+              <p className="mb-1 font-medium">{t(language, "partnerReviewStatus")}</p>
+              <div className="grid gap-1">
+                {post.visibility.map((entry) => (
+                  <div
+                    key={entry.partner_id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background px-2 py-1"
+                  >
+                    <span className="font-medium">
+                      {entry.partner?.name ?? entry.partner_id.slice(0, 6)}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {t(language, `review_${entry.review_status}`)}
+                      {entry.cross_mkt_required
+                        ? ` · ${
+                            entry.cross_mkt_done_at
+                              ? t(language, "crossMktPinged")
+                              : t(language, "crossMktRequired")
+                          }`
+                        : ""}
+                    </span>
+                    {entry.review_note ? (
+                      <span className="basis-full text-muted-foreground">
+                        {entry.review_note}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
         <DialogFooter className="mx-0 mb-0 flex-wrap gap-1.5 rounded-none bg-background/95 p-2">
           {isAdmin ? (
@@ -721,7 +860,7 @@ function PostPreviewDialog({
             </Button>
           ) : null}
           <Button asChild variant="outline">
-            <Link to={`/posts/${post.id}`}>Xem trang bài viết</Link>
+            <Link to={publicPostHref}>{t(language, "viewPostPage")}</Link>
           </Button>
           {isAdmin ? (
             <Button asChild disabled={deleting}>

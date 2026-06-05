@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { useLocation } from "react-router-dom"
 
 import {
-  APP_NAME,
+  appName,
   formatDocumentTitle,
   resolveDocumentTitle,
 } from "@/lib/app-metadata"
@@ -15,8 +15,8 @@ export function DocumentTitle({ language }: { language: Language }) {
     const pageTitle = resolveDocumentTitle(pathname, language)
     document.title =
       pathname === "/" || pathname === "/calendar" || pathname === "/posts"
-        ? APP_NAME
-        : formatDocumentTitle(pageTitle)
+        ? appName(language)
+        : formatDocumentTitle(pageTitle, language)
   }, [language, pathname])
 
   return null

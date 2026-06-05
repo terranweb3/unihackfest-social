@@ -109,7 +109,7 @@ export function PartnersPage() {
                 ) : (
                   <span className="flex flex-col items-center gap-2 px-4">
                     <ImagePlus className="size-6" />
-                    {logoUploading ? "Đang tải logo..." : "Upload logo"}
+                    {logoUploading ? t(language, "uploadingLogo") : t(language, "uploadLogo")}
                   </span>
                 )}
                 <Input
@@ -129,7 +129,7 @@ export function PartnersPage() {
                   onClick={() => setPartner({ ...partner, logo_url: null })}
                 >
                   <X />
-                  Xoá logo
+                  {t(language, "deleteLogo")}
                 </Button>
               ) : null}
             </div>
@@ -229,8 +229,8 @@ export function PartnersPage() {
                         type="button"
                         variant="outline"
                         size="icon"
-                        title="Copy route"
-                        aria-label="Copy route"
+                        title={t(language, "copyRoute")}
+                        aria-label={t(language, "copyRoute")}
                         onClick={() =>
                           navigator.clipboard.writeText(`${window.location.origin}/partners/${item.slug}`)
                         }
